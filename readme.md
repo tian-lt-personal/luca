@@ -4,14 +4,17 @@ LUCA is a small, statically typed functional language with integers, booleans, f
 
 ## Build
 
-Requirements: a C++23 compiler, CMake 3.20+, vcpkg (`VCPKG_ROOT`), and re2c.
+Requirements: PowerShell (PowerShell 7 on Linux), a C++23 compiler, CMake 3.20+, vcpkg (`VCPKG_ROOT`), and re2c. On Windows, the script uses the Visual Studio 2026 preset; on Linux, it uses GCC and Ninja.
 
 ```powershell
 cd src
-cmake --preset vsdbg
-cmake --build --preset vsdbg
-ctest --test-dir b_/vsdbg -C Debug --output-on-failure
+./dev.ps1 build
+./dev.ps1 test
+./dev.ps1 format
+./dev.ps1 install
 ```
+
+`format` requires clang-format. Build and test default to Debug; install defaults to Release. Pass `-Configuration Release` or `-Configuration Debug` to choose a configuration. Install defaults to `Program Files/luca-cpp` on Windows and `/usr/local/luca-cpp` on Linux; use `-Prefix` to choose another directory. Installation adds the `bin` directory to the user PATH on Windows or to `~/.profile` on Linux.
 
 Run a source file with `luca file.luca`. Add `-d` to print its AST as JSON.
 
