@@ -16,7 +16,7 @@ cd src
 
 `format` requires clang-format. Build and test default to Debug; install defaults to Release. Pass `-Configuration Release` or `-Configuration Debug` to choose a configuration. Install defaults to `Program Files/luca-cpp` on Windows and `/usr/local/luca-cpp` on Linux; use `-Prefix` to choose another directory. Installation adds the `bin` directory to the user PATH on Windows or to `~/.profile` on Linux.
 
-The CLI accepts a source file with `luca file.luca`. C++ code generation is not implemented yet.
+The CLI accepts a source file with `luca file.luca`. Use `luca --ast-dump file.luca` to print its parsed AST. C++ code generation is not implemented yet.
 
 ## Example
 

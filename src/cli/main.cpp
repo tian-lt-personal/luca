@@ -5,6 +5,7 @@
 // 3rd-party
 #include <CLI/CLI.hpp>
 // luca
+#include <astdump.hpp>
 #include <codegen.hpp>
 #include <diag.hpp>
 #include <parser.hpp>
@@ -12,7 +13,9 @@
 int main(int argc, char** argv) {
   CLI::App app{"LUCA to C++ compiler"};
   std::string file;
+  bool ast_dump = false;
 
+  app.add_flag("--ast-dump", ast_dump, "Print the parsed AST");
   app.add_option("file", file, "Source file path")->required()->check(CLI::ExistingFile);
   try {
     app.parse(argc, argv);
@@ -33,7 +36,7 @@ int main(int argc, char** argv) {
 
   try {
     const auto& [term, ctx] = parse(source);
-    std::cout << gen_cpp23(term, ctx);
+    std::cout << (ast_dump ? dump(term) : gen_cpp23(term, ctx));
   } catch (const parse_err& e) {
     std::cerr << render(e.diag, source, file) << '\n';
     return 1;
