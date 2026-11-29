@@ -16,8 +16,8 @@ add_library(luca STATIC
   astdump.cpp
   astdump.hpp
   diag.cpp
-  eval.cpp
-  eval.hpp
+  codegen.cpp
+  codegen.hpp
   lexer.cpp
   parser.cpp
   sema.cpp

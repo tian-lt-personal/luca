@@ -4,34 +4,16 @@
 #include <string>
 // 3rd-party
 #include <CLI/CLI.hpp>
-#include <nlohmann/json.hpp>
 // luca
-#include <astdump.hpp>
+#include <codegen.hpp>
 #include <diag.hpp>
-#include <eval.hpp>
-#include <mp.hpp>
 #include <parser.hpp>
 
-namespace {
-
-void print_value(const value& v) {
-  std::visit(overloaded{
-                 [](int val) { std::cout << val; },
-                 [](bool val) { std::cout << (val ? "true" : "false"); },
-                 [](const closure*) {},
-             },
-             v);
-}
-
-}  // namespace
-
 int main(int argc, char** argv) {
-  CLI::App app{"LUCA — a minifunctional language"};
+  CLI::App app{"LUCA to C++ compiler"};
   std::string file;
-  bool dump_mode = false;
 
   app.add_option("file", file, "Source file path")->required()->check(CLI::ExistingFile);
-  app.add_flag("-d", dump_mode, "Output AST as JSON");
   try {
     app.parse(argc, argv);
   } catch (const CLI::Error& e) {
@@ -50,18 +32,10 @@ int main(int argc, char** argv) {
   }
 
   try {
-    auto result = parse(source);
-    if (dump_mode) {
-      std::cout << dump(result.first).dump(2) << '\n';
-    } else {
-      print_value(evaluate(result.first));
-      std::cout << '\n';
-    }
+    const auto& [term, ctx] = parse(source);
+    std::cout << gen_cpp23(term, ctx);
   } catch (const parse_err& e) {
     std::cerr << render(e.diag, source, file) << '\n';
-    return 1;
-  } catch (const eval_err& e) {
-    std::cerr << "error: " << e.what() << '\n';
     return 1;
   } catch (const std::logic_error& e) {
     std::cerr << "error: " << e.what() << '\n';

@@ -1,6 +1,6 @@
 # LUCA language reference
 
-LUCA currently implements a small typed expression language. Names are resolved to de Bruijn indices during parsing, and the resulting AST is evaluated directly.
+LUCA implements a small typed expression language. Names are resolved to de Bruijn indices during parsing. C++ code generation is not implemented yet.
 
 ## Syntax
 
@@ -22,14 +22,13 @@ Application and binary operators associate to the left. Function types associate
 
 Identifiers start with a letter or underscore and may contain digits, underscores, and hyphens. `//` begins a line comment. Integer literals are checked for range while parsing.
 
-## Types and evaluation
+## Types and execution
 
 - Lambda parameters require a type annotation. Supported types are `int`, `bool`, and function types.
 - A `let` annotation is optional. When omitted, LUCA uses the type of the bound expression; there is no polymorphism.
 - Arithmetic and comparison operators accept integer operands. Comparisons return `bool`.
 - `if` requires a boolean condition and branches of the same type. Only the selected branch is evaluated.
 - The top-level expression must have type `int` or `bool`.
-- Addition, subtraction, multiplication, and division report overflow or division by zero at runtime.
 
 ```luca
 let square = \x : int . x * x in
