@@ -4,7 +4,7 @@ Syntax highlighting and bracket matching for the [LUCA](https://github.com/tian/
 
 ## Features
 
-- **Syntax highlighting** — keywords, types, string literals, numbers, operators, and identifiers with embedded hyphens
+- **Syntax highlighting** — core keywords, types, numbers, operators, and identifiers with embedded hyphens
 - **Bracket matching** — auto-closing and surrounding pairs for `()`
 - **Language configuration** — associates `.luca` files with the LUCA language mode
 

@@ -4,123 +4,67 @@
 
 #include "mp.hpp"
 
-void to_json(nlohmann::json& j, const ast::type& t);
-void to_json(nlohmann::json& j, const ast::type_arrow& t);
-void to_json(nlohmann::json& j, const ast::type_prod& t);
-void to_json(nlohmann::json& j, const ast::type_ref& t);
-void to_json(nlohmann::json& j, const ast::term& t);
-void to_json(nlohmann::json& j, const ast::abst& a);
-void to_json(nlohmann::json& j, const ast::appl& a);
-void to_json(nlohmann::json& j, const ast::binop& b);
-void to_json(nlohmann::json& j, const ast::ifexpr& i);
-void to_json(nlohmann::json& j, const ast::fix& f);
-void to_json(nlohmann::json& j, const ast::li_unit& u);
-void to_json(nlohmann::json& j, const ast::tup& t);
-void to_json(nlohmann::json& j, const ast::field& f);
-void to_json(nlohmann::json& j, const ast::ctor& c);
-void to_json(nlohmann::json& j, const ast::case_pack& cs);
+namespace {
 
-void to_json(nlohmann::json& j, const ast::type_unit&) { j["unit"] = nlohmann::json::object(); }
-void to_json(nlohmann::json& j, const ast::type_int&) { j["int"] = nlohmann::json::object(); }
-void to_json(nlohmann::json& j, const ast::type_bool&) { j["bool"] = nlohmann::json::object(); }
-void to_json(nlohmann::json& j, const ast::type_string&) { j["string"] = nlohmann::json::object(); }
-void to_json(nlohmann::json& j, const ast::type_arrow& t) {
-  j["arrow"] = nlohmann::json::object();
-  to_json(j["arrow"]["from"], *t.from);
-  to_json(j["arrow"]["to"], *t.to);
+void to_json(nlohmann::json& json, const ast::type& type) {
+  std::visit(overloaded{
+                 [&](const ast::type_int&) { json["int"] = nlohmann::json::object(); },
+                 [&](const ast::type_bool&) { json["bool"] = nlohmann::json::object(); },
+                 [&](const ast::type_arrow& arrow) {
+                   json["arrow"] = nlohmann::json::object();
+                   to_json(json["arrow"]["from"], *arrow.from);
+                   to_json(json["arrow"]["to"], *arrow.to);
+                 },
+             },
+             type);
 }
-void to_json(nlohmann::json& j, const ast::type_prod& t) {
-  j["prod"] = nlohmann::json::object();
-  j["prod"]["fields"] = nlohmann::json::array();
-  for (const auto& f : t.fields) {
-    nlohmann::json fj;
-    to_json(fj["type"], *f);
-    j["prod"]["fields"].push_back(std::move(fj));
-  }
+
+void to_json(nlohmann::json& json, const ast::term& term) {
+  std::visit(overloaded{
+                 [&](const ast::var& var) { json["var"]["index"] = var.index; },
+                 [&](const ast::abst& abstraction) {
+                   json["abst"] = nlohmann::json::object();
+                   to_json(json["abst"]["param_type"], abstraction.param_type);
+                   to_json(json["abst"]["body"], *abstraction.body);
+                 },
+                 [&](const ast::appl& application) {
+                   json["appl"] = nlohmann::json::object();
+                   to_json(json["appl"]["func"], *application.func);
+                   to_json(json["appl"]["arg"], *application.arg);
+                 },
+                 [&](const ast::li_int& literal) { json["li_int"]["value"] = literal.value; },
+                 [&](const ast::li_bool& literal) { json["li_bool"]["value"] = literal.value; },
+                 [&](const ast::binop& binop) {
+                   json["binop"] = nlohmann::json::object();
+                   json["binop"]["op"] = std::visit(overloaded{
+                                                        [](tk::op_plus) -> nlohmann::json { return "+"; },
+                                                        [](tk::op_minus) -> nlohmann::json { return "-"; },
+                                                        [](tk::op_mul) -> nlohmann::json { return "*"; },
+                                                        [](tk::op_div) -> nlohmann::json { return "/"; },
+                                                        [](tk::op_eq) -> nlohmann::json { return "="; },
+                                                        [](tk::op_ne) -> nlohmann::json { return "!="; },
+                                                        [](tk::op_gt) -> nlohmann::json { return ">"; },
+                                                        [](tk::op_lt) -> nlohmann::json { return "<"; },
+                                                        [](const auto&) -> nlohmann::json { return nullptr; },
+                                                    },
+                                                    binop.op);
+                   to_json(json["binop"]["left"], *binop.left);
+                   to_json(json["binop"]["right"], *binop.right);
+                 },
+                 [&](const ast::ifexpr& ifexpr) {
+                   json["ifexpr"] = nlohmann::json::object();
+                   to_json(json["ifexpr"]["cond"], *ifexpr.cond);
+                   to_json(json["ifexpr"]["then"], *ifexpr.then);
+                   to_json(json["ifexpr"]["else"], *ifexpr.els);
+                 },
+             },
+             term);
 }
-void to_json(nlohmann::json& j, const ast::type_ref& t) {
-  j["ref"] = nlohmann::json::object();
-  j["ref"]["name"] = t.name;
-}
-void to_json(nlohmann::json& j, const ast::type& t) {
-  std::visit([&j](const auto& v) { to_json(j, v); }, t);
-}
-void to_json(nlohmann::json& j, const ast::var& v) { j["var"]["index"] = v.index; }
-void to_json(nlohmann::json& j, const ast::li_int& v) { j["li_int"]["value"] = v.value; }
-void to_json(nlohmann::json& j, const ast::li_bool& v) { j["li_bool"]["value"] = v.value; }
-void to_json(nlohmann::json& j, const ast::term& t) {
-  std::visit([&j](const auto& v) { to_json(j, v); }, t);
-}
-void to_json(nlohmann::json& j, const ast::abst& a) {
-  j["abst"] = nlohmann::json::object();
-  to_json(j["abst"]["param_type"], a.param_type);
-  to_json(j["abst"]["body"], *a.body);
-}
-void to_json(nlohmann::json& j, const ast::appl& a) {
-  j["appl"] = nlohmann::json::object();
-  to_json(j["appl"]["func"], *a.func);
-  to_json(j["appl"]["arg"], *a.arg);
-}
-void to_json(nlohmann::json& j, const ast::binop& b) {
-  j["binop"] = nlohmann::json::object();
-  j["binop"]["op"] = std::visit(overloaded{
-                                    [](tk::op_plus) -> nlohmann::json { return "+"; },
-                                    [](tk::op_minus) -> nlohmann::json { return "-"; },
-                                    [](tk::op_mul) -> nlohmann::json { return "*"; },
-                                    [](tk::op_div) -> nlohmann::json { return "/"; },
-                                    [](const auto&) -> nlohmann::json { return nullptr; },
-                                },
-                                b.op);
-  to_json(j["binop"]["left"], *b.left);
-  to_json(j["binop"]["right"], *b.right);
-}
-void to_json(nlohmann::json& j, const ast::ifexpr& i) {
-  j["ifexpr"] = nlohmann::json::object();
-  to_json(j["ifexpr"]["cond"], *i.cond);
-  to_json(j["ifexpr"]["then"], *i.then);
-  to_json(j["ifexpr"]["else"], *i.els);
-}
-void to_json(nlohmann::json& j, const ast::fix& f) {
-  j["fix"] = nlohmann::json::object();
-  to_json(j["fix"]["body"], *f.body);
-}
-void to_json(nlohmann::json& j, const ast::li_unit&) { j["li_unit"] = nlohmann::json::object(); }
-void to_json(nlohmann::json& j, const ast::tup& t) {
-  j["tup"] = nlohmann::json::object();
-  j["tup"]["fields"] = nlohmann::json::array();
-  for (const auto& f : t.fields) {
-    nlohmann::json fj;
-    to_json(fj["value"], *f);
-    j["tup"]["fields"].push_back(std::move(fj));
-  }
-}
-void to_json(nlohmann::json& j, const ast::field& f) {
-  j["field"] = nlohmann::json::object();
-  to_json(j["field"]["base"], *f.base);
-  j["field"]["index"] = f.index;
-}
-void to_json(nlohmann::json& j, const ast::ctor& c) {
-  j["ctor"] = nlohmann::json::object();
-  j["ctor"]["name"] = c.name;
-  j["ctor"]["tag"] = c.tag;
-  if (c.payload)
-    to_json(j["ctor"]["payload"], *c.payload);
-  else
-    j["ctor"]["payload"] = nullptr;
-}
-void to_json(nlohmann::json& j, const ast::case_pack& cs) {
-  j["case"] = nlohmann::json::object();
-  to_json(j["case"]["scrutinee"], *cs.scrutinee);
-  j["case"]["arms"] = nlohmann::json::array();
-  for (const auto& a : cs.arms) {
-    nlohmann::json aj;
-    to_json(aj["body"], *a.body);
-    j["case"]["arms"].push_back(std::move(aj));
-  }
-}
+
+}  // namespace
 
 nlohmann::json dump(const ast::term& term) {
-  nlohmann::json j;
-  to_json(j, term);
-  return j;
+  nlohmann::json json;
+  to_json(json, term);
+  return json;
 }

@@ -1,0 +1,3 @@
+let square = \x : int . x * x in
+let value = square 7 in
+if value > 40 then value else 0

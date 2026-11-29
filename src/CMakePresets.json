@@ -48,10 +48,14 @@
       "name": "ci-clang",
       "inherits": "ci-base",
       "generator": "Ninja",
+      "description": "Build with Clang and libc++ without C++ module scanning",
       "cacheVariables": {
         "CMAKE_C_COMPILER": "clang",
         "CMAKE_CXX_COMPILER": "clang++",
-        "CMAKE_CXX_FLAGS": "-stdlib=libc++"
+        "CMAKE_CXX_FLAGS": "-stdlib=libc++",
+        "CMAKE_CXX_SCAN_FOR_MODULES": "OFF",
+        "CMAKE_CXX_MODULE_STD": "OFF",
+        "CMAKE_TRY_COMPILE_PLATFORM_VARIABLES": "CMAKE_CXX_SCAN_FOR_MODULES;CMAKE_CXX_MODULE_STD"
       }
     },
     {
@@ -119,11 +123,6 @@
     {
       "name": "ci-coverage",
       "configurePreset": "ci-coverage",
-      "filter": {
-        "exclude": {
-          "name": "eval_tests\\.(compiletime_deep_arena_expression_is_stack_safe|tail_recursive_countdown_is_stack_safe|deep_non_tail_recursion_is_stack_safe)"
-        }
-      },
       "output": {
         "outputOnFailure": true
       }

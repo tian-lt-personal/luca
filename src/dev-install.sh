@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Dev install for LUCA: builds the CLI and the built-in library, installs them
-# into a Unix prefix, and adds the bin directory to the user's PATH.
+# Dev install for LUCA: builds the CLI, installs it into a Unix prefix, and adds
+# the bin directory to the user's PATH.
 # Run: ./dev-install.sh [Debug|Release] [prefix]
 
 set -Eeuo pipefail
@@ -70,8 +70,8 @@ fi
 
 # --- verify, then add the bin directory to the user's login-shell PATH ---
 luca_bin="$bin_dir/luca"
-[[ -x "$luca_bin" && -f "$bin_dir/std.luca" ]] || \
-    fail "verification failed: '$bin_dir' is missing executable luca or std.luca."
+[[ -x "$luca_bin" ]] || \
+    fail "verification failed: '$bin_dir' is missing executable luca."
 
 profile_file="${HOME}/.profile"
 path_line="export PATH=$(printf '%q' "$bin_dir"):\$PATH"
@@ -87,5 +87,4 @@ fi
 
 printf '\nLUCA installed:\n'
 printf '  exe:  %s\n' "$luca_bin"
-printf '  std:  %s\n' "$bin_dir/std.luca"
 printf "Open a new login shell (or run 'source %s') to pick up the PATH, then run 'luca'.\n" "$profile_file"
