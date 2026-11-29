@@ -1,6 +1,6 @@
 # LUCA
 
-LUCA is a small, statically typed functional language with integers, booleans, functions, `let`, and conditionals.
+LUCA is a statically typed functional DSL intended to generate C++ from expressions with integers, booleans, functions, `let`, and conditionals.
 
 ## Build
 
@@ -16,7 +16,7 @@ cd src
 
 `format` requires clang-format. Build and test default to Debug; install defaults to Release. Pass `-Configuration Release` or `-Configuration Debug` to choose a configuration. Install defaults to `Program Files/luca-cpp` on Windows and `/usr/local/luca-cpp` on Linux; use `-Prefix` to choose another directory. Installation adds the `bin` directory to the user PATH on Windows or to `~/.profile` on Linux.
 
-Run a source file with `luca file.luca`. Add `-d` to print its AST as JSON.
+The CLI accepts a source file with `luca file.luca`. C++ code generation is not implemented yet.
 
 ## Example
 
@@ -25,6 +25,6 @@ let square = \x : int . x * x in
 square 7
 ```
 
-The command prints `49`. See [the language reference](src/readme.md) and the examples in [`src/sample`](src/sample).
+See [the language reference](src/readme.md) and the examples in [`src/sample`](src/sample).
 
 The files in [`src/stdlib`](src/stdlib) are kept as inactive source material. The compiler does not load or install them.
