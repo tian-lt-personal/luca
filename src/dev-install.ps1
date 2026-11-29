@@ -1,5 +1,5 @@
 # Dev install for LUCA: builds the CLI (Release by default) with the vsdbg preset,
-# installs luca.exe and the built-in library into Program Files, and adds the bin
+# installs luca.exe into Program Files, and adds the bin
 # directory to the user PATH. Run: powershell -ExecutionPolicy Bypass -File src\dev-install.ps1
 
 param(
@@ -38,7 +38,7 @@ if (-not $isAdmin) {
         Fail "elevation was declined; nothing was installed."
     }
 } else {
-    # configure + build + install (vsdbg is multi-config; POST_BUILD copies std.luca next to the exe)
+    # configure + build + install (vsdbg is multi-config)
     Push-Location $PSScriptRoot
     cmake --preset vsdbg
     if ($LASTEXITCODE -ne 0) { Pop-Location; Fail "cmake configure failed (see output above)." }
@@ -51,8 +51,8 @@ if (-not $isAdmin) {
 
 # --- verify, then add to the user PATH (SetEnvironmentVariable, not setx: no 1024-char limit) ---
 $binDir = Join-Path $Prefix 'bin'
-if (-not (Test-Path (Join-Path $binDir 'luca.exe')) -or -not (Test-Path (Join-Path $binDir 'std.luca'))) {
-    Fail "verification failed: '$binDir' is missing luca.exe or std.luca (check the elevated window output)."
+if (-not (Test-Path (Join-Path $binDir 'luca.exe'))) {
+    Fail "verification failed: '$binDir' is missing luca.exe (check the elevated window output)."
 }
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 if (-not $userPath) { $userPath = '' }
@@ -68,5 +68,4 @@ if (-not $onPath) {
 Write-Host ""
 Write-Host "LUCA installed:"
 Write-Host "  exe:  $(Join-Path $binDir 'luca.exe')"
-Write-Host "  std:  $(Join-Path $binDir 'std.luca')"
 Write-Host "Open a new terminal to pick up the PATH, then run 'luca'."

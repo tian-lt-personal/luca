@@ -1,202 +1,60 @@
-## LUCA — Language Reference
+# LUCA language reference
 
-### Syntax (EBNF)
+LUCA currently implements a small typed expression language. Names are resolved to de Bruijn indices during parsing, and the resulting AST is evaluated directly.
+
+## Syntax
 
 ```ebnf
-program       ::= { type-decl } term
-
-type-decl     ::= "type" id "=" constructor { "|" constructor }
-constructor   ::= id                                   (* nullary: Zero *)
-                | id "of" type                         (* payload: Num of int, Add of (expr, expr) *)
-
-term          ::= let-term
-                | import-term
-                | export-term
-                | if-term
-                | match-term
-                | lambda
-                | bin-term
-
-import-term   ::= "import" string "in" term
-
-export-term   ::= "export" "let" id (":" type)? "=" term "in" term
-                                                  (* like let; the binding is the module's
-                                                     contribution, the innermost body is
-                                                     ignored on import *)
-
-let-term      ::= "let" id (":" type)? "=" term "in" term
-                                                  (* desugars to (\id : type . term) term;
-                                                     absent annotation: the bound expression's type *)
-                | "let" "{" id { "," id } "}" "=" term "in" term
-                                                  (* structured binding, by element position *)
-
+program       ::= term
+term          ::= let-term | if-term | lambda | binary
+let-term      ::= "let" id [":" type] "=" term "in" term
 if-term       ::= "if" term "then" term "else" term
-
-match-term    ::= "match" term "with" match-arm { "|" match-arm }
-match-arm     ::= pattern "." term
-pattern       ::= id                                   (* nullary constructor *)
-                | id id                                (* single payload: Num n *)
-                | id "(" id { "," id } ")"             (* product payload: Add (l, r) *)
-
-lambda        ::= ("\" | "lambda") id ":" type "." term
-
-bin-term      ::= apply { ("+" | "-" | "*" | "/" | "=" | "!=" | ">" | "<") apply }    (* left-associative *)
-
-apply         ::= unary { unary }                     (* left-associative implicit application *)
-
-unary         ::= "-" unary                           (* desugared to "0 - operand" *)
-                | "fix" lambda
-                | atomic
-
-atomic        ::= id
-                | integer
-                | "true"
-                | "false"
-                | "(" term ")"                         (* parenthesized expression *)
-                | tuple-lit
-
-tuple-lit     ::= "(" ")"                              (* unit *)
-                | "(" term "," term { "," term } ")"   (* product literal *)
-
-type          ::= "int"
-                | "bool"
-                | "string"
-                | "(" ")"                              (* unit type *)
-                | "(" type ")"
-                | product-type
-                | id                                   (* name declared by "type" *)
-                | type "->" type                       (* right-associative *)
-
-product-type  ::= "(" type "," type { "," type } ")"
+lambda        ::= ("\\" | "lambda") id ":" type "." term
+binary        ::= application { operator application }
+application   ::= unary { unary }
+unary         ::= "-" unary | atom
+atom          ::= id | integer | "true" | "false" | "(" term ")"
+operator      ::= "+" | "-" | "*" | "/" | "=" | "!=" | ">" | "<"
+type          ::= "int" | "bool" | "(" type ")" | type "->" type
 ```
 
-#### Lexical Tokens
+Application and binary operators associate to the left. Function types associate to the right. Precedence, from tightest to loosest, is application, unary minus, `*` and `/`, `+` and `-`, then comparisons.
 
-```ebnf
-id            ::= [a-zA-Z_] [a-zA-Z0-9_-]*
-integer       ::= [0-9]+
+Identifiers start with a letter or underscore and may contain digits, underscores, and hyphens. `//` begins a line comment. Integer literals are checked for range while parsing.
+
+## Types and evaluation
+
+- Lambda parameters require a type annotation. Supported types are `int`, `bool`, and function types.
+- A `let` annotation is optional. When omitted, LUCA uses the type of the bound expression; there is no polymorphism.
+- Arithmetic and comparison operators accept integer operands. Comparisons return `bool`.
+- `if` requires a boolean condition and branches of the same type. Only the selected branch is evaluated.
+- The top-level expression must have type `int` or `bool`.
+- Addition, subtraction, multiplication, and division report overflow or division by zero at runtime.
+
+```luca
+let square = \x : int . x * x in
+square 7
 ```
 
-#### Operator Precedence
+## Diagnostics
 
-| Level | Construct              | Prec |
-|-------|------------------------|------|
-| 5     | Application            | 50   |
-| 4     | Unary `-`              | 40   |
-| 3     | `*` `/`                | 30   |
-| 2     | `+` `-` (binary)       | 20   |
-| 1     | `=` `!=` `>` `<`       | 10   |
-
-#### Notes
-
-- The lambda body extends as far right as possible: `\x:int . x y` parses as `\x:int . (x y)`.
-- `then`/`else` keywords delimit `if` branches; each branch is a full expression.
-- Unary minus `-x` desugars to `0 - x`.
-- `let x : T = E1 in E2` desugars to `(\x : T . E2) E1`; the type annotation is optional — absent, `x` gets E1's inferred type (monomorphic: no generalization). When written, E1 is checked against it.
-- `let` expressions right-associate: `let x : int = 1 in let y : int = 2 in x + y`.
-- Identifiers support hyphens: `foo-bar` is a single identifier.
-- String literals (`"..."`) are lexed but not yet represented in the AST.
-- `fix (\f : τ . \x : σ . body)` is the fixed-point operator: the generator must have type `τ -> σ` with `τ` equal to `σ`, and the whole expression has type `σ`. The recursion variable is the generator's outermost parameter (`f`).
-- The `fix` operand must be a lambda whose body is a lambda (a "function generator").
-- `fix`, `type`, `of`, `match`, `with`, `import` and `export` are reserved words.
-- Application requires a function in function position and an argument of the parameter type; both are rejected when known to be wrong.
-- The type system is STLC + `fix` (the Y combinator): no polymorphism, no type variables. Lambda parameters must always be annotated. One position infers instead: `let x = E` takes E's type. Everything else is validated against explicit annotations.
-
-### Product types (tuples)
-
-- `(1, 2)` is a tuple literal with the product type `(int, int)`; `(1, true)` is a mixed tuple. Element types are inferred from the elements; a whole tuple can be annotated: `let p : (int, bool) = (1, true) in ...`.
-- `()` is the unit literal with the unit type `()`. A single parenthesized value is just that value: `(1)` and `(int)` are `1` and `int`.
-- Product types are structural and positional: `(int, bool)` matches any other `(int, bool)` element by element, in order.
-- `let {a, b} = E in body` destructures a product by position: `a` is the first element, `b` the second. The arity must match exactly.
-- There is no field access and no named record types — names are given where a tuple is used, via structured binding.
-
-### Variant types (recursive sums)
-
-- `type shape = Circle of int | Square | Rect of (int, int)` declares a **variant type**: a named sum of constructors, each with an optional payload type (`of`). A constructor with no payload is *nullary*.
-- Constructors build values: `Circle 5`, `Rect (3, 4)`, `Square`. A payload is a single value of the payload type (a product payload is one tuple: `Add (e1, e2)`).
-- A type can reference **itself** in its own declaration: `type expr = Num of int | Add of (expr, expr)` — recursive variants. There are no forward references or mutual recursion in v1.
-- `match e with C1 x . e1 | C2 . e2 | C3 (a, b) . e3` consumes a variant: the scrutinee must have a declared variant type, every constructor must appear **exactly once** (in any order), and the arms must produce the same result type. A single pattern name binds the whole payload; `(a, b)` binds the elements of a product payload.
-- Variant types are **nominal**: `shape` equals `shape` (by name) and nothing else — a `shape` value is not interchangeable with an anonymous `(int, bool)` or a different declared type.
-- Constructor names are globally unique and may not be shadowed by `let`/lambda/binding names.
-- A nested `match` inside a non-final arm body needs parens (the `|` separators would otherwise bind to the inner match).
-
-### Modules (import / export)
-
-- `export let name (: T)? = E in body` is a `let` whose binding is the module's **contribution**: when the file is imported elsewhere, `name` becomes available, bound to `E`. The innermost body must be the unit value `()` — it is the module's standalone value and is ignored on import (C027).
-- `import "path" in body` parses the file, merges its **type declarations**, and makes its exported names available in `body`. The module's definitions are *connected* into the importing program's AST (one program-wide AST, linked by pointer), so `body` can use them like any local binding: `import "a.luca" in let test = Num 1 in inc-foo test` evaluates to `2` when `a.luca` exports `inc-foo` as in the example above. The path resolves first relative to the importing file's directory, then to the **built-in library** (see below).
-- Importing a module also brings its own imports' exported names into scope — required so the imported definitions can be evaluated. Types are merged **transitively** the same way; a type declared by the same module (reached through different import paths, e.g. a diamond) is merged once, while a type/constructor name that conflicts with a local declaration or another imported module is an error.
-- An exported definition may reference the module's imports, its **earlier** exports, and its **private lets** — nothing bound outside the module chain (e.g. an enclosing lambda parameter): `\z:int. let y = z in export let x = y in ()` is rejected (C026), because `z` and `y` would not exist in the importing program. Exports nest into a chain (`export let a = ... in export let b = a + 1 in ...`), and `export` cannot wrap a structured binding.
-- A plain `let` in the export chain is **private**: the module's own exports may reference it, but it has no linkage — importers cannot see it (`import "m" in b` where `b` is private is an unbound-name error, C001). Example: `export let a = 1 in let b = 2 in export let c = b + 1 in ()` exports `a` and `c`; `b` stays internal. `let y = 5 in export let x = y in ()` exports only `x`.
-- A module cannot import itself, directly or transitively (C010/C026's sibling B010 reports the cycle).
-- `import` is an expression: `f import "a" in x` parses as `f` applied to the whole import term.
-- Type declarations still precede the term and cannot reference imported types; annotations and definitions in the term can.
-- The optimization pass runs **once, on the final program**: imported modules are parsed unoptimized (an export may be used only by an importer), and the whole connected AST is then tree-shaken/folded as one — unused imported bindings disappear (`import "a" in 5` collapses to `5`).
-
-### Built-in library
-
-- `std.luca` ships next to the `luca` executable (copied there by the build, installed into the same directory) and is the fallback location for imports: `import "std.luca" in ...` finds it even when the importing file's directory has no such file. A same-named file next to the importer always wins.
-- Naming convention: every name starts with `std-` and encodes the data types it supports — there is no polymorphism and no overloading, so `std-abs-int` and `std-clamp-int` are distinct from any hypothetical `std-abs-bool`. v1 exports: `std-abs-int : int -> int`, `std-clamp-int : int -> int -> int -> int` (`clamp x lo hi`).
-
-### Compilation pipeline (two passes)
-
-Parsing runs in two passes:
-
-1. **Pass 1 — syntax + semantics**: builds the full AST with every check (unbound names, types, `match` exhaustiveness, ...) and resolves names to de Bruijn indices. `let`, structured-binding, and `match` desugarings happen here. All diagnostics come from this pass.
-2. **Pass 2 — AST optimization** (semantics-preserving):
-   - **Unused-binding elimination (tree-shaking)**: `(\x : T . body) e` — what `let x : T = e in body` desugars to — is replaced by `body` when `x` is never referenced, and the surviving free-variable de Bruijn indices are renumbered. Unused `let` bindings and lambda parameters are dropped; a partially used structured binding keeps only the projections it needs (`let {a, b} = p in b` keeps `b` and drops `a`).
-   - **Constant folding**: `1 + 2` → `3`, `8 / 2` → `4`, `1 = 2` → `false` (the result literal has the operator's result type, `int` vs `bool`). Division by zero is never folded.
-   - **Dead-branch elimination**: `if true then A else B` → `A` (a literal condition).
-
-Pass 2 never changes behavior — the language is pure, so a dropped expression is unobservable — it only removes work. It runs once, on the final program: imported modules (see Modules) are parsed unoptimized, because an export may be used only by an importer. `lucacli -d` dumps the *optimized* tree. Match-arm payload closures and `fix` bodies keep their shapes (the machine applies arm bodies to the payload and expects `fix`'s body to be a lambda).
-
-### Diagnostics
-
-Compilation errors are reported fail-fast, one at a time, in a clang-style format. The position is computed from byte offsets (1-based line and column):
-
-```
-bad.luca:2:3: error: cannot pass value of type 'bool' to parameter of type 'int'
-  f true
-    ^~~~
-hint: pass an argument of the parameter type
-```
-
-Error codes: `A*` for lexing errors, `B*` for parsing errors, `C*` for sema (type) errors.
+The compiler reports one error at a time with a source location. Error codes begin with `A` for lexing, `B` for parsing, and `C` for type checking.
 
 | Code | Meaning |
-|------|---------|
-| A001 | unexpected character |
-| A002 | unterminated string literal |
-| A003 | identifier starting with a digit |
-| B001 | unexpected token in expression position |
-| B002 | expected a type |
-| B003 | expected an identifier after `\` |
-| B004 | expected an identifier after `let` |
-| B005 | expected a delimiter/punctuation (e.g. `)`, `:`, `.`, `=`, `in`, `with`) or a binding/constructor name |
-| B006 | unexpected end of input |
-| B007 | `fix` operand is not a lambda whose body is a lambda |
-| B008 | cannot open imported file (searched next to the importing file and in the built-in library) |
-| B009 | malformed `type` declaration |
-| B010 | import cycle |
-| C001 | unbound identifier |
-| C002 | applying a value that is not a function |
-| C003 | argument/parameter type mismatch in an application |
-| C004 | `if` condition is not `bool` |
+| --- | --- |
+| A001 | Unexpected character |
+| A003 | Identifier cannot start with a digit |
+| B001 | Unexpected token |
+| B002 | Expected a type |
+| B003 | Expected a name after a binding keyword |
+| B005 | Expected a delimiter or punctuation |
+| B006 | Unexpected end of input |
+| B011 | Integer literal is out of range |
+| C001 | Unbound identifier |
+| C002 | Applied a value that is not a function |
+| C003 | Function argument has the wrong type |
+| C004 | `if` condition is not boolean |
 | C005 | `if` branches have different types |
-| C007 | `fix` generator does not satisfy the fixpoint condition `τ = σ` |
-| C008 | operator applied to a non-`int` operand |
-| C009 | top-level expression has a function type |
-| C010 | duplicate type declaration |
-| C011 | unknown type name in a type annotation |
-| C015 | annotated `let` value does not match its annotation |
-| C016 | structured binding target is not a product type |
-| C017 | structured binding arity mismatch |
-| C018 | duplicate name in a binding pattern |
-| C019 | duplicate constructor name |
-| C020 | unknown constructor in a `match` pattern |
-| C021 | `match` scrutinee is not a variant value |
-| C022 | `match` is not exhaustive, repeats a constructor, or has a mismatched payload pattern |
-| C023 | `match` arms have different result types |
-| C024 | constructor argument does not match its payload type |
-| C025 | binding a constructor name |
-| C026 | exported definition references a name bound outside the module chain (a lambda parameter or other enclosing binder; or `export` is nested in an exported definition / wraps a structured binding) |
-| C027 | the body of an exported definition must be `()` |
+| C008 | Operator operand is not an integer |
+| C009 | Top-level expression is a function |
+| C015 | `let` value does not match its annotation |

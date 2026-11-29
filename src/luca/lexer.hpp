@@ -18,15 +18,11 @@ struct lex_err_char {
   src_range loc{};
   friend std::strong_ordering operator<=>(lex_err_char, lex_err_char) = default;
 };
-struct lex_err_str {
-  src_range loc{};
-  friend std::strong_ordering operator<=>(lex_err_str, lex_err_str) = default;
-};
 struct lex_err_glued {
   src_range loc{};
   friend std::strong_ordering operator<=>(lex_err_glued, lex_err_glued) = default;
 };
-using lex_err = std::variant<lex_err_eof, lex_err_char, lex_err_str, lex_err_glued>;
+using lex_err = std::variant<lex_err_eof, lex_err_char, lex_err_glued>;
 
 struct token_span {
   token t;
