@@ -87,6 +87,6 @@ struct rparen {
 }  // namespace tk
 
 using token = std::variant<tk::id, tk::kw_lambda, tk::kw_let, tk::kw_in, tk::kw_if, tk::kw_then, tk::kw_else,
-                           tk::kw_true, tk::kw_false, tk::kw_bool, tk::kw_int, tk::li_int, tk::op_plus,
-                           tk::op_minus, tk::op_mul, tk::op_div, tk::op_eq, tk::op_ne, tk::op_gt, tk::op_lt,
-                           tk::op_arrow, tk::op_colon, tk::op_dot, tk::lparen, tk::rparen>;
+                           tk::kw_true, tk::kw_false, tk::kw_bool, tk::kw_int, tk::li_int, tk::op_plus, tk::op_minus,
+                           tk::op_mul, tk::op_div, tk::op_eq, tk::op_ne, tk::op_gt, tk::op_lt, tk::op_arrow,
+                           tk::op_colon, tk::op_dot, tk::lparen, tk::rparen>;

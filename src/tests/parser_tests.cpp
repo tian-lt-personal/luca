@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <limits>
 #include <parser.hpp>
 #include <string>
@@ -61,6 +62,59 @@ TEST(ParserPrecedence, ArithmeticAssociatesCorrectly) {
   EXPECT_TRUE(std::holds_alternative<ast::binop>(*left.right));
 }
 
+TEST(ParserPrecedence, DivisionAssociatesLeft) {
+  auto result = parse("24 / 4 / 2");
+  const auto& division = std::get<ast::binop>(result.first);
+  EXPECT_TRUE(std::holds_alternative<tk::op_div>(division.op));
+  EXPECT_TRUE(std::holds_alternative<tk::op_div>(std::get<ast::binop>(*division.left).op));
+  EXPECT_EQ(std::get<ast::li_int>(*division.right).value, 2);
+}
+
+TEST(ParserPrecedence, ComparisonBindsLessTightlyThanArithmetic) {
+  auto result = parse("1 + 2 * 3 < 10 - 4 / 2");
+  const auto& comparison = std::get<ast::binop>(result.first);
+  EXPECT_TRUE(std::holds_alternative<tk::op_lt>(comparison.op));
+  const auto& addition = std::get<ast::binop>(*comparison.left);
+  EXPECT_TRUE(std::holds_alternative<tk::op_plus>(addition.op));
+  EXPECT_TRUE(std::holds_alternative<tk::op_mul>(std::get<ast::binop>(*addition.right).op));
+  const auto& subtraction = std::get<ast::binop>(*comparison.right);
+  EXPECT_TRUE(std::holds_alternative<tk::op_minus>(subtraction.op));
+  EXPECT_TRUE(std::holds_alternative<tk::op_div>(std::get<ast::binop>(*subtraction.right).op));
+}
+
+TEST(ParserPrecedence, ChainedComparisonsAssociateLeft) {
+  try {
+    auto result = parse("1 < 2 < 3");
+    (void)result;
+    FAIL() << "expected a type error";
+  } catch (const parse_err& error) {
+    EXPECT_EQ(error.diag.code, "C008");
+    EXPECT_EQ(error.diag.loc, (src_range{0, 5}));
+  }
+}
+
+TEST(ParserPrecedence, ApplicationBindsMoreTightlyThanUnaryMinus) {
+  auto result = parse("(\\f : int -> int . -f 2 * 3) (\\x : int . x)");
+  const auto& outer = std::get<ast::appl>(result.first);
+  const auto& lambda = std::get<ast::abst>(*outer.func);
+  const auto& multiplication = std::get<ast::binop>(*lambda.body);
+  EXPECT_TRUE(std::holds_alternative<tk::op_mul>(multiplication.op));
+  const auto& negation = std::get<ast::binop>(*multiplication.left);
+  EXPECT_TRUE(std::holds_alternative<tk::op_minus>(negation.op));
+  EXPECT_TRUE(std::holds_alternative<ast::appl>(*negation.right));
+}
+
+TEST(ParserPrecedence, FunctionTypesAssociateRight) {
+  auto result = parse("(\\f : int -> bool -> int . f 1 true) (\\x : int . \\y : bool . x)");
+  const auto& application = std::get<ast::appl>(result.first);
+  const auto& lambda = std::get<ast::abst>(*application.func);
+  const auto& type = std::get<ast::type_arrow>(lambda.param_type);
+  EXPECT_TRUE(std::holds_alternative<ast::type_int>(*type.from));
+  const auto& result_type = std::get<ast::type_arrow>(*type.to);
+  EXPECT_TRUE(std::holds_alternative<ast::type_bool>(*result_type.from));
+  EXPECT_TRUE(std::holds_alternative<ast::type_int>(*result_type.to));
+}
+
 TEST(ParserControl, AnnotatedLetIfParsed) {
   auto result = parse("let x : int = 5 in if x < 10 then x else 0");
   EXPECT_TRUE(std::holds_alternative<ast::appl>(result.first));
@@ -74,6 +128,19 @@ TEST(ParserErrors, ApplicationTypeMismatchRejected) {
 }
 
 TEST(ParserErrors, OperatorTypeMismatchRejected) { expect_parse_error("true + 1", "C008"); }
+
+TEST(ParserErrors, OperatorDiagnosticsPreserveSpelling) {
+  for (std::string_view op : std::array{"+", "-", "*", "/", "=", "!=", ">", "<"}) {
+    try {
+      auto result = parse("true " + std::string{op} + " 1");
+      (void)result;
+      FAIL() << "expected a type error for " << op;
+    } catch (const parse_err& error) {
+      EXPECT_EQ(error.diag.code, "C008");
+      EXPECT_EQ(error.diag.message, "operator '" + std::string{op} + "' expects 'int' operands, found 'bool'");
+    }
+  }
+}
 
 TEST(ParserErrors, IfTypeMismatchRejected) {
   expect_parse_error("if 1 then 2 else 3", "C004");

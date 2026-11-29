@@ -26,7 +26,7 @@ struct type : std::variant<type_int, type_bool, type_arrow> {};
 
 struct term;
 struct var {
-  int index; // de bruijn index
+  int index;  // de bruijn index
 };
 struct abst {
   type param_type;
