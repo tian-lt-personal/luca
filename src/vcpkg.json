@@ -3,8 +3,7 @@
   "version": "0.1.0",
   "dependencies": [
     "cli11",
-    "gtest",
-    "nlohmann-json"
+    "gtest"
   ],
   "builtin-baseline": "ea1a7396b05637a53bf23c078647ecc0edee4b80"
 }
