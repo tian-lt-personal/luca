@@ -28,6 +28,20 @@ TEST(ParserLiterals, BasicLiteralsParsed) {
   EXPECT_TRUE(std::get<ast::li_bool>(parse("true").first).value);
 }
 
+TEST(ParserLocations, ExpressionRangesAreRetainedOnEveryNode) {
+  auto result = parse("  (1 + -2) true");
+  EXPECT_EQ(result.first.loc, (src_range{2, 15}));
+  const auto& app = std::get<ast::appl>(result.first);
+  EXPECT_EQ(app.func->loc, (src_range{2, 10}));
+  EXPECT_EQ(app.arg->loc, (src_range{11, 15}));
+  const auto& grouped = std::get<ast::paren>(*app.func);
+  EXPECT_EQ(grouped.inner->loc, (src_range{3, 9}));
+  const auto& sum = std::get<ast::binop>(*grouped.inner);
+  EXPECT_EQ(sum.left->loc, (src_range{3, 4}));
+  EXPECT_EQ(sum.right->loc, (src_range{7, 9}));
+  EXPECT_EQ(std::get<ast::unary>(*sum.right).operand->loc, (src_range{8, 9}));
+}
+
 TEST(ParserBindings, NamesAndShadowingPreserved) {
   auto result = parse("(\\x : int . \\x : bool . x) missing");
   const auto& application = std::get<ast::appl>(result.first);

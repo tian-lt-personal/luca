@@ -69,9 +69,7 @@ class tree_printer {
                      output_ += "paren\n";
                      child("inner", *paren.inner, true);
                    },
-                   [&](const ast::li_int& literal) {
-                     output_ += std::format("li_int value={}\n", literal.value);
-                   },
+                   [&](const ast::li_int& literal) { output_ += std::format("li_int value={}\n", literal.value); },
                    [&](const ast::li_bool& literal) { output_ += std::format("li_bool value={}\n", literal.value); },
                    [&](const ast::binop& binop) {
                      const auto op = std::visit(overloaded{

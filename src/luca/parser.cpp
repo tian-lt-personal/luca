@@ -73,6 +73,8 @@ std::string_view copy_text(ast::context& ctx, std::string_view text) {
 struct parsed {
   ast::term term;
   src_range loc;
+
+  parsed(ast::term value, src_range range) : term{std::move(value)}, loc{range} { term.loc = range; }
 };
 
 std::string found_text(const lex_result& current) {

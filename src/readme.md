@@ -1,6 +1,6 @@
 # LUCA language reference
 
-LUCA parses a small typed expression language into a surface AST. Name resolution, type checking, and C++ code generation are not implemented yet.
+LUCA parses a small typed expression language into a surface AST. The library also provides name resolution and type checking; C++ code generation is not implemented yet.
 
 ## Syntax
 
@@ -22,22 +22,31 @@ Application and binary operators associate to the left. Function types associate
 
 Identifiers start with a letter or underscore and may contain letters, digits, and underscores. `//` begins a line comment. Integer literals range from 0 to 2147483647; unary minus is a separate operator.
 
-The AST retains binding and variable names, optional `let` annotations, parentheses, and unary operators. Keep the returned AST context alive while accessing the term.
+The AST retains binding and variable names, optional `let` annotations, parentheses, unary operators, and half-open byte ranges for every expression. Keep the returned AST context alive while accessing the term.
 
 ## Types
 
 - Lambda parameters require a type annotation. Supported types are `int`, `bool`, and function types.
-- A `let` annotation is optional and is preserved when present.
-- The parser does not check names or types.
+- A `let` annotation is optional; when present, the bound value must match it.
+- Names use lexical scope and may be shadowed. `let` bindings are nonrecursive and monomorphic: the binding is available in the body but not in its own value.
+- Application requires a function and an argument of its parameter type. Arithmetic, unary minus, and ordering require integers. Equality and inequality accept matching integers or matching booleans, but not functions.
+- An `if` condition must be boolean, and its branches must have the same type.
+- Parsing alone does not check names or types.
 
 ```luca
 let square = \x : int . x * x in
 square 7
 ```
 
+## Semantic analysis API
+
+Include `sema.hpp` and call `digest(term)` while the AST context is alive. The returned `digest_result` owns a `sema::type_arena` named `types`, the expression's `sema::type_id`, and an empty `ir::root` placeholder. Use `result.types.get(id)` to inspect the read-only `sema::type` variant (`sema::type_int`, `sema::type_bool`, or `sema::type_arrow` with `from` and `to` IDs). Structurally equal types share an ID within that arena; type parentheses do not affect identity. IDs are meaningful only within their owning arena. The result and its IDs remain usable after the AST is destroyed and after the result is moved. References returned by `get` are tied to the arena's lifetime.
+
+`digest` throws `sema_err` on the first semantic error; its `diag` can be passed to `render` with the original source. The CLI currently parses but does not invoke semantic analysis.
+
 ## Diagnostics
 
-The parser reports one error at a time with a source location. Error codes begin with `A` for lexing and `B` for parsing.
+The parser and semantic analyzer report one error at a time with a source location. Error codes begin with `A` for lexing, `B` for parsing, and `C` for semantic analysis.
 
 | Code | Meaning |
 | --- | --- |
@@ -49,3 +58,7 @@ The parser reports one error at a time with a source location. Error codes begin
 | B005 | Expected a delimiter or punctuation |
 | B006 | Unexpected end of input |
 | B011 | Integer literal is out of range |
+| C001 | Unbound name |
+| C002 | Type mismatch |
+| C003 | Application of a non-function |
+| C004 | Function equality |

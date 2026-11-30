@@ -69,7 +69,10 @@ struct ifexpr {
   term* then;
   term* els;
 };
-struct term : std::variant<var, abst, appl, let_expr, unary, paren, binop, ifexpr, li_int, li_bool> {};
+struct term : std::variant<var, abst, appl, let_expr, unary, paren, binop, ifexpr, li_int, li_bool> {
+  using variant::variant;
+  src_range loc{};
+};
 
 // Keep the context alive while using the term, its child pointers, or names.
 struct context {
