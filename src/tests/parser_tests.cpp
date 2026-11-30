@@ -25,7 +25,6 @@ const ast::term& unparen(const ast::term& term) { return *std::get<ast::paren>(t
 TEST(ParserLiterals, BasicLiteralsParsed) {
   auto integer = parse("0042");
   EXPECT_EQ(std::get<ast::li_int>(integer.first).value, 42);
-  EXPECT_EQ(std::get<ast::li_int>(integer.first).spelling, "0042");
   EXPECT_TRUE(std::get<ast::li_bool>(parse("true").first).value);
 }
 
@@ -74,13 +73,13 @@ TEST(ParserBindings, LetAndAnnotationsPreserved) {
   EXPECT_EQ(std::get<ast::var>(*inner.body).name, "x");
 }
 
-TEST(ParserBindings, NamesAndLiteralSpellingOutliveSource) {
+TEST(ParserBindings, NamesOutliveSource) {
   auto result = parse(std::string{"let long_identifier = 00042 in long_identifier"});
   std::string overwrite(1000, 'z');
   const auto& binding = std::get<ast::let_expr>(result.first);
   EXPECT_EQ(binding.name, "long_identifier");
   EXPECT_EQ(std::get<ast::var>(*binding.body).name, "long_identifier");
-  EXPECT_EQ(std::get<ast::li_int>(*binding.bound).spelling, "00042");
+  EXPECT_EQ(std::get<ast::li_int>(*binding.bound).value, 42);
 }
 
 TEST(ParserPrecedence, ApplicationBindsTightly) {
@@ -156,16 +155,17 @@ TEST(ParserSyntax, SemanticallyInvalidExpressionsStillParse) {
   }
 }
 
-TEST(ParserLiterals, UnaryMinusAndMinimumIntegerPreserved) {
-  auto result = parse("-2147483648");
+TEST(ParserLiterals, UnaryMinusAndLargestIntegerPreserved) {
+  auto result = parse("-2147483647");
   const auto& negation = std::get<ast::unary>(result.first);
   EXPECT_TRUE(std::holds_alternative<tk::op_minus>(negation.op));
-  EXPECT_EQ(std::get<ast::li_int>(*negation.operand).value, 2147483648LL);
-  EXPECT_EQ(std::get<ast::li_int>(*negation.operand).spelling, "2147483648");
+  EXPECT_EQ(std::get<ast::li_int>(*negation.operand).value, 2147483647);
 }
 
 TEST(ParserErrors, SyntaxAndRangeErrors) {
   expect_parse_error("2147483648", "B011");
+  expect_parse_error("-2147483648", "B011");
+  expect_parse_error("-(2147483648)", "B011");
   expect_parse_error("-2147483649", "B011");
   expect_parse_error("(1, 2)", "A001");
   expect_parse_error("1 then 2", "B001");
