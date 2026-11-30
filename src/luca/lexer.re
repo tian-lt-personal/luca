@@ -13,11 +13,11 @@ lex_result lexer::next() noexcept {
 
     id_start     = [a-zA-Z_];
     id_char      = [a-zA-Z0-9_];
-    id           = id_start (id_char | "-"+ id_char+)*;
+    id           = id_start id_char*;
     number       = [0-9]+;
     ws           = [ \t\r\n]+;
     comment      = "//" [^\n\x00]*;
-    glued_err    = number [a-zA-Z_\-] id_char*;
+    glued_err    = number [a-zA-Z_] id_char*;
 
     *          { return std::unexpected{lex_err_char{.loc = cur_span()}}; }
     $          {
@@ -41,8 +41,7 @@ lex_result lexer::next() noexcept {
     ":"        { return token_span{tk::op_colon{}, cur_span()}; }
     "."        { return token_span{tk::op_dot{}, cur_span()}; }
 
-    "\\"        { return token_span{tk::kw_lambda{}, cur_span()}; }
-    "lambda"    { return token_span{tk::kw_lambda{}, cur_span()}; }
+    "\\"        { return token_span{tk::backslash{}, cur_span()}; }
     "let"       { return token_span{tk::kw_let{}, cur_span()}; }
     "in"        { return token_span{tk::kw_in{}, cur_span()}; }
     "if"        { return token_span{tk::kw_if{}, cur_span()}; }

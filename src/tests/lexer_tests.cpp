@@ -10,7 +10,7 @@ TEST(LexerTokens, CoreTokensLexed) {
   std::string source = "let answer = \\x : int . if true then x + 2 else 0";
   lexer lex{source};
   const std::array expected{
-      token{tk::kw_let{}},  token{tk::id{"answer"}}, token{tk::op_eq{}},   token{tk::kw_lambda{}},
+      token{tk::kw_let{}},  token{tk::id{"answer"}}, token{tk::op_eq{}},   token{tk::backslash{}},
       token{tk::id{"x"}},   token{tk::op_colon{}},   token{tk::kw_int{}},  token{tk::op_dot{}},
       token{tk::kw_if{}},   token{tk::kw_true{}},    token{tk::kw_then{}}, token{tk::id{"x"}},
       token{tk::op_plus{}}, token{tk::li_int{"2"}},  token{tk::kw_else{}}, token{tk::li_int{"0"}}};
@@ -23,9 +23,9 @@ TEST(LexerTokens, CoreTokensLexed) {
 }
 
 TEST(LexerTokens, RemovedWordsLexedAsIdentifiers) {
-  std::string source = "type match import export of with record";
+  std::string source = "type match import export of with record lambda";
   lexer lex{source};
-  for (const auto name : {"type", "match", "import", "export", "of", "with", "record"}) {
+  for (const auto name : {"type", "match", "import", "export", "of", "with", "record", "lambda"}) {
     auto actual = lex.next();
     ASSERT_TRUE(actual.has_value());
     EXPECT_EQ(actual->t, token{tk::id{name}});
@@ -45,12 +45,20 @@ TEST(LexerTokens, OperatorsLexed) {
   }
 }
 
-TEST(LexerTokens, HyphenatedIdentifierAccepted) {
-  std::string source = "sum-of-squares";
+TEST(LexerTokens, MinusSeparatesIdentifiersAndNumbers) {
+  std::string source = "x-y x-1 1-x 1-2 foo->bar _name2";
   lexer lex{source};
-  auto actual = lex.next();
-  ASSERT_TRUE(actual.has_value());
-  EXPECT_EQ(actual->t, token{tk::id{"sum-of-squares"}});
+  const std::array expected{
+      token{tk::id{"x"}},    token{tk::op_minus{}},  token{tk::id{"y"}},     token{tk::id{"x"}},
+      token{tk::op_minus{}}, token{tk::li_int{"1"}}, token{tk::li_int{"1"}}, token{tk::op_minus{}},
+      token{tk::id{"x"}},    token{tk::li_int{"1"}}, token{tk::op_minus{}},  token{tk::li_int{"2"}},
+      token{tk::id{"foo"}},  token{tk::op_arrow{}},  token{tk::id{"bar"}},   token{tk::id{"_name2"}}};
+  for (const auto& expected_token : expected) {
+    auto actual = lex.next();
+    ASSERT_TRUE(actual.has_value());
+    EXPECT_EQ(actual->t, expected_token);
+  }
+  EXPECT_FALSE(lex.next().has_value());
 }
 
 TEST(LexerTrivia, CommentsAndWhitespaceSkipped) {

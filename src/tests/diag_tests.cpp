@@ -15,15 +15,12 @@ TEST(DiagnosticsLocation, FirstLineEofRendered) {
 }
 
 TEST(DiagnosticsLocation, SecondLineCaretRendered) {
-  diagnostic d{{4, 8},
-               "C008",
-               "operator '+' expects 'int' operands, found 'bool'",
-               "arithmetic and comparison operators require int operands"};
+  diagnostic d{{4, 8}, "B001", "unexpected token 'true'", "expected an expression"};
   EXPECT_EQ(render(d, "1 +\ntrue", "t.luca"),
-            "t.luca:2:1: error: operator '+' expects 'int' operands, found 'bool'\n"
+            "t.luca:2:1: error: unexpected token 'true'\n"
             "  true\n"
             "  ^~~~\n"
-            "hint: arithmetic and comparison operators require int operands\n");
+            "hint: expected an expression\n");
 }
 
 TEST(DiagnosticsFormat, MissingFilenameRendered) {

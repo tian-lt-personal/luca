@@ -4,7 +4,7 @@ Syntax highlighting and bracket matching for the [LUCA](https://github.com/tian/
 
 ## Features
 
-- **Syntax highlighting** — core keywords, types, numbers, operators, and identifiers with embedded hyphens
+- **Syntax highlighting** — core keywords, types, numbers, operators, and identifiers
 - **Bracket matching** — auto-closing and surrounding pairs for `()`
 - **Language configuration** — associates `.luca` files with the LUCA language mode
 
@@ -12,7 +12,7 @@ Syntax highlighting and bracket matching for the [LUCA](https://github.com/tian/
 
 LUCA is a statically-typed functional language with:
 
-- Lambda abstractions: `\x : int . x` or `lambda x : int . x`
+- Lambda abstractions: `\x : int . x`
 - Arrow types: `\f : int -> int . f 5`
 - Let bindings: `let x = 1 in x + x`
 - Conditionals: `if x < 0 then 0 - x else x`
