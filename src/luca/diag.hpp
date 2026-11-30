@@ -16,7 +16,7 @@ struct src_range {
 
 struct diagnostic {
   src_range loc;
-  std::string code;     // stable id: A* lexing, B* parsing, e.g. "B005"
+  std::string code;     // stable id: A* lexing, B* parsing, C* semantic analysis
   std::string message;  // main error text
   std::string hint;     // optional "hint:" line; empty = no hint
 };

@@ -5,6 +5,7 @@ add_executable(luca_tests
   parser_tests.cpp
   astdump_tests.cpp
   diag_tests.cpp
+  sema_tests.cpp
 )
 
 target_link_libraries(luca_tests PRIVATE
