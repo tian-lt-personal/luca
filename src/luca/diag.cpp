@@ -4,13 +4,11 @@
 #include <string>
 // luca
 #include "diag.hpp"
-#include "mp.hpp"
-#include "parser.hpp"
 
 namespace {
 
 const std::flat_map<token, std::string_view> token_texts{
-    {tk::kw_lambda{}, "\\"}, {tk::kw_let{}, "let"},   {tk::kw_in{}, "in"},     {tk::kw_if{}, "if"},
+    {tk::backslash{}, "\\"}, {tk::kw_let{}, "let"},   {tk::kw_in{}, "in"},     {tk::kw_if{}, "if"},
     {tk::kw_then{}, "then"}, {tk::kw_else{}, "else"}, {tk::kw_true{}, "true"}, {tk::kw_false{}, "false"},
     {tk::kw_bool{}, "bool"}, {tk::kw_int{}, "int"},   {tk::op_plus{}, "+"},    {tk::op_minus{}, "-"},
     {tk::op_mul{}, "*"},     {tk::op_div{}, "/"},     {tk::op_eq{}, "="},      {tk::op_ne{}, "!="},
@@ -19,16 +17,6 @@ const std::flat_map<token, std::string_view> token_texts{
 };
 
 }  // namespace
-
-std::string type_name(const ast::type& type) {
-  return std::visit(
-      overloaded{
-          [](const ast::type_int&) { return std::string{"int"}; },
-          [](const ast::type_bool&) { return std::string{"bool"}; },
-          [](const ast::type_arrow& arrow) { return type_name(*arrow.from) + " -> " + type_name(*arrow.to); },
-      },
-      type);
-}
 
 std::string token_text(const token& value) {
   if (const auto* id = std::get_if<tk::id>(&value)) return std::string{id->name};

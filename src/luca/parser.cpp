@@ -1,5 +1,6 @@
 #include "parser.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <charconv>
 #include <flat_map>
@@ -11,7 +12,6 @@
 #include <tuple>
 
 #include "mp.hpp"
-#include "sema.hpp"
 
 namespace {
 
@@ -21,7 +21,7 @@ constexpr bool holds_one_of(const token& value) noexcept {
 }
 
 constexpr bool starts_expr(const token& value) noexcept {
-  return holds_one_of<tk::id, tk::li_int, tk::kw_lambda, tk::kw_if, tk::kw_true, tk::kw_false, tk::kw_let, tk::lparen>(
+  return holds_one_of<tk::id, tk::li_int, tk::backslash, tk::kw_if, tk::kw_true, tk::kw_false, tk::kw_let, tk::lparen>(
       value);
 }
 
@@ -63,6 +63,13 @@ ast::type* make_type(ast::context& ctx, T value) {
   return alloc.new_object<ast::type>(std::move(value));
 }
 
+std::string_view copy_text(ast::context& ctx, std::string_view text) {
+  std::pmr::polymorphic_allocator<char> alloc{ctx.arena.get()};
+  auto* data = alloc.allocate(text.size());
+  std::copy(text.begin(), text.end(), data);
+  return {data, text.size()};
+}
+
 struct parsed {
   ast::term term;
   src_range loc;
@@ -96,7 +103,6 @@ class parser {
   explicit parser(const std::string& src)
       : lex_{src},
         ctx_{std::make_unique<std::pmr::monotonic_buffer_resource>()},
-        sema_{ctx_},
         cur_{lex_.next()},
         next_{lex_.next()} {}
 
@@ -104,15 +110,12 @@ class parser {
     auto expr = parse_expr(prec_level::lowest, assoc_kind::left);
     if (cur_.has_value())
       fail({cur_->loc, "B001", "unexpected token '" + token_text(cur_->t) + "' after the top-level expression", ""});
-    if (auto type = sema_.type_of(expr.term); type && std::holds_alternative<ast::type_arrow>(*type))
-      fail({expr.loc, "C009", "top-level expression must have a value type, got '" + type_name(*type) + "'",
-            "apply the function to an argument"});
     return {std::move(expr.term), std::move(ctx_)};
   }
 
  private:
-  parsed parse_expr(prec_level current, assoc_kind assoc) {
-    auto left = parse_prefix_expr();
+  parsed parse_expr(prec_level current, assoc_kind assoc, bool allow_min_magnitude = false) {
+    auto left = parse_prefix_expr(allow_min_magnitude);
     while (true) {
       if (!cur_.has_value()) {
         if (std::holds_alternative<lex_err_eof>(cur_.error())) break;
@@ -126,17 +129,6 @@ class parser {
       }
       if (starts_expr(peek()) && binds_in_rhs(prec_level::app, current, assoc)) {
         auto arg = parse_expr(prec_level::app, assoc_kind::left);
-        if (auto fn_type = sema_.type_of(left.term)) {
-          auto* arrow = std::get_if<ast::type_arrow>(&*fn_type);
-          if (!arrow)
-            fail({left.loc, "C002", "cannot apply value of type '" + type_name(*fn_type) + "'",
-                  "only functions can be applied"});
-          if (auto arg_type = sema_.type_of(arg.term); arg_type && !same_type(*arrow->from, *arg_type))
-            fail({arg.loc, "C003",
-                  "cannot pass value of type '" + type_name(*arg_type) + "' to parameter of type '" +
-                      type_name(*arrow->from) + "'",
-                  "pass an argument of the parameter type"});
-        }
         auto start = left.loc.begin;
         auto end = arg.loc.end;
         left = {ast::term{ast::appl{make_term(ctx_, std::move(left.term)), make_term(ctx_, std::move(arg.term))}},
@@ -148,60 +140,46 @@ class parser {
     return left;
   }
 
-  parsed parse_prefix_expr() {
+  parsed parse_prefix_expr(bool allow_min_magnitude) {
     if (!cur_.has_value()) {
       if (std::holds_alternative<lex_err_eof>(cur_.error()))
         fail({err_loc(cur_.error()), "B006", "unexpected end of input", "complete the expression"});
       fail(lex_err_diag(cur_.error()));
     }
     return std::visit(overloaded{
-                          [this](tk::kw_lambda) { return parse_lambda(); },
+                          [this](tk::backslash) { return parse_lambda(); },
                           [this](tk::kw_let) { return parse_let(); },
                           [this](tk::kw_if) { return parse_if(); },
                           [this](tk::lparen) { return parse_paren_expr(); },
                           [this](tk::op_minus) -> parsed {
                             auto start = cur_->loc.begin;
                             advance();
-                            if (cur_.has_value()) {
-                              if (auto* lit = std::get_if<tk::li_int>(&cur_->t)) {
-                                long long mag = 0;
-                                auto [end, err] =
-                                    std::from_chars(lit->value.data(), lit->value.data() + lit->value.size(), mag);
-                                if (err != std::errc{} || end != lit->value.data() + lit->value.size() ||
-                                    mag > static_cast<long long>(std::numeric_limits<int>::max()) + 1)
-                                  fail({cur_->loc, "B011", "integer literal is out of range",
-                                        "use a value between -2147483648 and 2147483647"});
-                                auto end_loc = cur_->loc.end;
-                                advance();
-                                return {ast::term{ast::li_int{static_cast<int>(-mag)}}, {start, end_loc}};
-                              }
-                            }
-                            auto rhs = parse_expr(prec_level::unary, assoc_kind::right);
+                            auto rhs = parse_expr(prec_level::unary, assoc_kind::right, true);
                             auto end = rhs.loc.end;
-                            return {ast::term{ast::binop{tk::op_minus{}, make_term(ctx_, ast::li_int{0}),
-                                                         make_term(ctx_, std::move(rhs.term))}},
+                            return {ast::term{ast::unary{tk::op_minus{}, make_term(ctx_, std::move(rhs.term))}},
                                     {start, end}};
                           },
-                          [this](auto) { return parse_atom(); },
+                          [this, allow_min_magnitude](auto) { return parse_atom(allow_min_magnitude); },
                       },
                       cur_->t);
   }
 
-  parsed parse_atom() {
+  parsed parse_atom(bool allow_min_magnitude) {
     auto value = peek();
     auto loc = cur_->loc;
     advance();
     return std::visit(
         overloaded{
-            [this, loc](tk::id id) -> parsed {
-              return {ast::term{ast::var{sema_.resolve_binding_index(loc, id.name)}}, loc};
-            },
-            [loc](tk::li_int lit) -> parsed {
-              int value = 0;
+            [this, loc](tk::id id) -> parsed { return {ast::term{ast::var{copy_text(ctx_, id.name)}}, loc}; },
+            [this, loc, allow_min_magnitude](tk::li_int lit) -> parsed {
+              std::int64_t value = 0;
               auto [end, err] = std::from_chars(lit.value.data(), lit.value.data() + lit.value.size(), value);
-              if (err != std::errc{} || end != lit.value.data() + lit.value.size())
-                fail({loc, "B011", "integer literal is out of range", "use an integer between 0 and 2147483647"});
-              return {ast::term{ast::li_int{value}}, loc};
+              if (err != std::errc{} || end != lit.value.data() + lit.value.size() ||
+                  value > static_cast<std::int64_t>(std::numeric_limits<int>::max()) + (allow_min_magnitude ? 1 : 0))
+                fail({loc, "B011", "integer literal is out of range",
+                      allow_min_magnitude ? "use a magnitude between 0 and 2147483648"
+                                          : "use an integer between 0 and 2147483647"});
+              return {ast::term{ast::li_int{value, copy_text(ctx_, lit.value)}}, loc};
             },
             [loc](tk::kw_true) -> parsed { return {ast::term{ast::li_bool{true}}, loc}; },
             [loc](tk::kw_false) -> parsed { return {ast::term{ast::li_bool{false}}, loc}; },
@@ -218,8 +196,7 @@ class parser {
     auto expr = parse_expr(prec_level::lowest, assoc_kind::left);
     auto end = cur_.has_value() ? cur_->loc.end : expr.loc.end;
     expect<tk::rparen>("')'");
-    expr.loc = {start, end};
-    return expr;
+    return {ast::term{ast::paren{make_term(ctx_, std::move(expr.term))}}, {start, end}};
   }
 
   ast::type parse_type() {
@@ -237,7 +214,7 @@ class parser {
                                       advance();
                                       auto nested = parse_type();
                                       expect<tk::rparen>("')'");
-                                      return nested;
+                                      return ast::type{ast::type_paren{make_type(ctx_, std::move(nested))}};
                                     },
                                     [this](auto) -> ast::type {
                                       fail({cur_->loc, "B002", "expected a type, found " + found_text(cur_),
@@ -260,16 +237,14 @@ class parser {
     if (!id)
       fail({cur_->loc, "B003", "expected an identifier after '\\', found " + found_text(cur_),
             "write \\name : type . body"});
-    auto name = id->name;
+    auto name = copy_text(ctx_, id->name);
     advance();
     expect<tk::op_colon>("':'");
     auto param_type = parse_type();
     expect<tk::op_dot>("'.'");
-    sema_.push_binding(name, param_type);
     auto body = parse_expr(prec_level::lowest, assoc_kind::left);
-    sema_.pop_binding();
     auto end = body.loc.end;
-    return {ast::term{ast::abst{std::move(param_type), make_term(ctx_, std::move(body.term))}}, {start, end}};
+    return {ast::term{ast::abst{name, std::move(param_type), make_term(ctx_, std::move(body.term))}}, {start, end}};
   }
 
   parsed parse_let() {
@@ -280,7 +255,7 @@ class parser {
     if (!id)
       fail({cur_->loc, "B003", "expected a name after 'let', found " + found_text(cur_),
             "write let name = value in body"});
-    auto name = id->name;
+    auto name = copy_text(ctx_, id->name);
     advance();
     std::optional<ast::type> decl_type;
     if (cur_.has_value() && std::holds_alternative<tk::op_colon>(cur_->t)) {
@@ -289,21 +264,11 @@ class parser {
     }
     expect<tk::op_eq>("'='");
     auto bound = parse_expr(prec_level::lowest, assoc_kind::left);
-    auto bound_type = sema_.type_of(bound.term);
-    if (!bound_type)
-      fail({bound.loc, "C006", "cannot determine the type of the bound expression", "add a type annotation"});
-    if (decl_type && !same_type(*decl_type, *bound_type))
-      fail({bound.loc, "C015",
-            "value has type '" + type_name(*bound_type) + "', expected '" + type_name(*decl_type) + "'",
-            "make the value match the annotation"});
-    auto bind_type = decl_type ? std::move(*decl_type) : std::move(*bound_type);
     expect<tk::kw_in>("'in'");
-    sema_.push_binding(name, bind_type);
     auto body = parse_expr(prec_level::lowest, assoc_kind::left);
-    sema_.pop_binding();
     auto end = body.loc.end;
-    auto abstr = ast::term{ast::abst{std::move(bind_type), make_term(ctx_, std::move(body.term))}};
-    return {ast::term{ast::appl{make_term(ctx_, std::move(abstr)), make_term(ctx_, std::move(bound.term))}},
+    return {ast::term{ast::let_expr{name, std::move(decl_type), make_term(ctx_, std::move(bound.term)),
+                                    make_term(ctx_, std::move(body.term))}},
             {start, end}};
   }
 
@@ -311,18 +276,10 @@ class parser {
     auto start = cur_->loc.begin;
     advance();
     auto cond = parse_expr(prec_level::lowest, assoc_kind::left);
-    if (auto type = sema_.type_of(cond.term); type && !std::holds_alternative<ast::type_bool>(*type))
-      fail({cond.loc, "C004", "if condition must be 'bool', found '" + type_name(*type) + "'", ""});
     expect<tk::kw_then>("'then'");
     auto then_expr = parse_expr(prec_level::lowest, assoc_kind::left);
     expect<tk::kw_else>("'else'");
     auto else_expr = parse_expr(prec_level::lowest, assoc_kind::left);
-    auto then_type = sema_.type_of(then_expr.term);
-    auto else_type = sema_.type_of(else_expr.term);
-    if (then_type && else_type && !same_type(*then_type, *else_type))
-      fail({else_expr.loc, "C005",
-            "if branches must have the same type: '" + type_name(*then_type) + "' vs '" + type_name(*else_type) + "'",
-            "make both branches produce the same type"});
     auto end = else_expr.loc.end;
     return {ast::term{ast::ifexpr{make_term(ctx_, std::move(cond.term)), make_term(ctx_, std::move(then_expr.term)),
                                   make_term(ctx_, std::move(else_expr.term))}},
@@ -331,16 +288,6 @@ class parser {
 
   parsed parse_infix_expr(parsed left, token op, infix_info info) {
     auto right = parse_expr(info.prec, info.assoc);
-    auto lhs_type = sema_.type_of(left.term);
-    auto rhs_type = sema_.type_of(right.term);
-    if (lhs_type && rhs_type &&
-        (!std::holds_alternative<ast::type_int>(*lhs_type) || !std::holds_alternative<ast::type_int>(*rhs_type))) {
-      bool lhs_is_int = std::holds_alternative<ast::type_int>(*lhs_type);
-      const auto& bad_type = lhs_is_int ? *rhs_type : *lhs_type;
-      fail({lhs_is_int ? right.loc : left.loc, "C008",
-            "operator '" + token_text(op) + "' expects 'int' operands, found '" + type_name(bad_type) + "'",
-            "arithmetic and comparison operators require int operands"});
-    }
     auto start = left.loc.begin;
     auto end = right.loc.end;
     return {ast::term{ast::binop{std::move(op), make_term(ctx_, std::move(left.term)),
@@ -380,7 +327,6 @@ class parser {
 
   lexer lex_;
   ast::context ctx_;
-  sema sema_;
   lex_result cur_;
   lex_result next_;
 };

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <memory_resource>
 #include <optional>
@@ -8,7 +9,6 @@
 #include <string_view>
 #include <utility>
 #include <variant>
-#include <vector>
 
 #include "diag.hpp"
 #include "lexer.hpp"
@@ -22,13 +22,17 @@ struct type_arrow {
   type* from;
   type* to;
 };
-struct type : std::variant<type_int, type_bool, type_arrow> {};
+struct type_paren {
+  type* inner;
+};
+struct type : std::variant<type_int, type_bool, type_arrow, type_paren> {};
 
 struct term;
 struct var {
-  int index;  // de bruijn index
+  std::string_view name;
 };
 struct abst {
+  std::string_view name;
   type param_type;
   term* body;
 };
@@ -36,8 +40,22 @@ struct appl {
   term* func;
   term* arg;
 };
+struct let_expr {
+  std::string_view name;
+  std::optional<type> annotation;
+  term* bound;
+  term* body;
+};
+struct unary {
+  token op;
+  term* operand;
+};
+struct paren {
+  term* inner;
+};
 struct li_int {
-  int value;
+  std::int64_t value;
+  std::string_view spelling;
 };
 struct li_bool {
   bool value;
@@ -52,8 +70,9 @@ struct ifexpr {
   term* then;
   term* els;
 };
-struct term : std::variant<var, abst, appl, binop, ifexpr, li_int, li_bool> {};
+struct term : std::variant<var, abst, appl, let_expr, unary, paren, binop, ifexpr, li_int, li_bool> {};
 
+// Keep the context alive while using the term, its child pointers, names, or literal spellings.
 struct context {
   std::unique_ptr<std::pmr::monotonic_buffer_resource> arena;
 };

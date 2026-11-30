@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
 
 #include <array>
-#include <limits>
 #include <parser.hpp>
 #include <string>
 #include <string_view>
@@ -19,30 +18,69 @@ void expect_parse_error(std::string source, std::string_view code) {
   }
 }
 
+const ast::term& unparen(const ast::term& term) { return *std::get<ast::paren>(term).inner; }
+
 }  // namespace
 
 TEST(ParserLiterals, BasicLiteralsParsed) {
-  auto integer = parse("42");
+  auto integer = parse("0042");
   EXPECT_EQ(std::get<ast::li_int>(integer.first).value, 42);
-  auto boolean = parse("true");
-  EXPECT_TRUE(std::get<ast::li_bool>(boolean.first).value);
+  EXPECT_EQ(std::get<ast::li_int>(integer.first).spelling, "0042");
+  EXPECT_TRUE(std::get<ast::li_bool>(parse("true").first).value);
 }
 
-TEST(ParserBindings, LambdaIndicesResolved) {
-  auto result = parse("(\\x : int . \\y : bool . x) 1 false");
+TEST(ParserBindings, NamesAndShadowingPreserved) {
+  auto result = parse("(\\x : int . \\x : bool . x) missing");
   const auto& application = std::get<ast::appl>(result.first);
-  const auto& partial_application = std::get<ast::appl>(*application.func);
-  const auto& outer = std::get<ast::abst>(*partial_application.func);
+  const auto& outer = std::get<ast::abst>(unparen(*application.func));
   const auto& inner = std::get<ast::abst>(*outer.body);
+  EXPECT_EQ(outer.name, "x");
+  EXPECT_EQ(inner.name, "x");
   EXPECT_TRUE(std::holds_alternative<ast::type_bool>(inner.param_type));
-  EXPECT_EQ(std::get<ast::var>(*inner.body).index, 1);
+  EXPECT_EQ(std::get<ast::var>(*inner.body).name, "x");
+  EXPECT_EQ(std::get<ast::var>(*application.arg).name, "missing");
 }
 
-TEST(ParserBindings, LetDesugaredToApplication) {
-  auto result = parse("let x = 5 in x");
-  const auto& application = std::get<ast::appl>(result.first);
-  EXPECT_TRUE(std::holds_alternative<ast::abst>(*application.func));
-  EXPECT_EQ(std::get<ast::li_int>(*application.arg).value, 5);
+TEST(ParserBindings, LambdaIsAnIdentifier) {
+  auto result = parse("let lambda = 1 in lambda");
+  const auto& binding = std::get<ast::let_expr>(result.first);
+  EXPECT_EQ(binding.name, "lambda");
+  EXPECT_EQ(std::get<ast::var>(*binding.body).name, "lambda");
+  expect_parse_error("lambda x : int . x", "B001");
+}
+
+TEST(ParserPrecedence, SubtractionNeedsNoWhitespace) {
+  auto result = parse("x-1-y");
+  const auto& subtraction = std::get<ast::binop>(result.first);
+  EXPECT_TRUE(std::holds_alternative<tk::op_minus>(subtraction.op));
+  EXPECT_EQ(std::get<ast::var>(*subtraction.right).name, "y");
+  const auto& left = std::get<ast::binop>(*subtraction.left);
+  EXPECT_EQ(std::get<ast::var>(*left.left).name, "x");
+  EXPECT_EQ(std::get<ast::li_int>(*left.right).value, 1);
+}
+
+TEST(ParserBindings, LetAndAnnotationsPreserved) {
+  auto result = parse("let x : (int -> bool) = y in let x = x in x");
+  const auto& outer = std::get<ast::let_expr>(result.first);
+  EXPECT_EQ(outer.name, "x");
+  ASSERT_TRUE(outer.annotation);
+  const auto& grouping = std::get<ast::type_paren>(*outer.annotation);
+  EXPECT_TRUE(std::holds_alternative<ast::type_arrow>(*grouping.inner));
+  EXPECT_EQ(std::get<ast::var>(*outer.bound).name, "y");
+  const auto& inner = std::get<ast::let_expr>(*outer.body);
+  EXPECT_EQ(inner.name, "x");
+  EXPECT_FALSE(inner.annotation);
+  EXPECT_EQ(std::get<ast::var>(*inner.bound).name, "x");
+  EXPECT_EQ(std::get<ast::var>(*inner.body).name, "x");
+}
+
+TEST(ParserBindings, NamesAndLiteralSpellingOutliveSource) {
+  auto result = parse(std::string{"let long_identifier = 00042 in long_identifier"});
+  std::string overwrite(1000, 'z');
+  const auto& binding = std::get<ast::let_expr>(result.first);
+  EXPECT_EQ(binding.name, "long_identifier");
+  EXPECT_EQ(std::get<ast::var>(*binding.body).name, "long_identifier");
+  EXPECT_EQ(std::get<ast::li_int>(*binding.bound).spelling, "00042");
 }
 
 TEST(ParserPrecedence, ApplicationBindsTightly) {
@@ -59,15 +97,16 @@ TEST(ParserPrecedence, ArithmeticAssociatesCorrectly) {
   EXPECT_TRUE(std::holds_alternative<tk::op_minus>(subtraction.op));
   const auto& left = std::get<ast::binop>(*subtraction.left);
   EXPECT_TRUE(std::holds_alternative<tk::op_minus>(left.op));
-  EXPECT_TRUE(std::holds_alternative<ast::binop>(*left.right));
+  EXPECT_TRUE(std::holds_alternative<tk::op_mul>(std::get<ast::binop>(*left.right).op));
 }
 
-TEST(ParserPrecedence, DivisionAssociatesLeft) {
-  auto result = parse("24 / 4 / 2");
-  const auto& division = std::get<ast::binop>(result.first);
-  EXPECT_TRUE(std::holds_alternative<tk::op_div>(division.op));
-  EXPECT_TRUE(std::holds_alternative<tk::op_div>(std::get<ast::binop>(*division.left).op));
-  EXPECT_EQ(std::get<ast::li_int>(*division.right).value, 2);
+TEST(ParserPrecedence, DivisionAndComparisonAssociateLeft) {
+  auto division = parse("24 / 4 / 2");
+  EXPECT_TRUE(std::holds_alternative<tk::op_div>(std::get<ast::binop>(*std::get<ast::binop>(division.first).left).op));
+  auto comparison = parse("1 < 2 < 3");
+  const auto& outer = std::get<ast::binop>(comparison.first);
+  EXPECT_TRUE(std::holds_alternative<tk::op_lt>(outer.op));
+  EXPECT_TRUE(std::holds_alternative<tk::op_lt>(std::get<ast::binop>(*outer.left).op));
 }
 
 TEST(ParserPrecedence, ComparisonBindsLessTightlyThanArithmetic) {
@@ -82,33 +121,19 @@ TEST(ParserPrecedence, ComparisonBindsLessTightlyThanArithmetic) {
   EXPECT_TRUE(std::holds_alternative<tk::op_div>(std::get<ast::binop>(*subtraction.right).op));
 }
 
-TEST(ParserPrecedence, ChainedComparisonsAssociateLeft) {
-  try {
-    auto result = parse("1 < 2 < 3");
-    (void)result;
-    FAIL() << "expected a type error";
-  } catch (const parse_err& error) {
-    EXPECT_EQ(error.diag.code, "C008");
-    EXPECT_EQ(error.diag.loc, (src_range{0, 5}));
-  }
-}
-
 TEST(ParserPrecedence, ApplicationBindsMoreTightlyThanUnaryMinus) {
-  auto result = parse("(\\f : int -> int . -f 2 * 3) (\\x : int . x)");
-  const auto& outer = std::get<ast::appl>(result.first);
-  const auto& lambda = std::get<ast::abst>(*outer.func);
-  const auto& multiplication = std::get<ast::binop>(*lambda.body);
-  EXPECT_TRUE(std::holds_alternative<tk::op_mul>(multiplication.op));
-  const auto& negation = std::get<ast::binop>(*multiplication.left);
+  auto result = parse("-f 2 * 3");
+  const auto& multiplication = std::get<ast::binop>(result.first);
+  const auto& negation = std::get<ast::unary>(*multiplication.left);
   EXPECT_TRUE(std::holds_alternative<tk::op_minus>(negation.op));
-  EXPECT_TRUE(std::holds_alternative<ast::appl>(*negation.right));
+  EXPECT_TRUE(std::holds_alternative<ast::appl>(*negation.operand));
+  auto literal_application = parse("-42 x");
+  EXPECT_TRUE(std::holds_alternative<ast::appl>(*std::get<ast::unary>(literal_application.first).operand));
 }
 
 TEST(ParserPrecedence, FunctionTypesAssociateRight) {
-  auto result = parse("(\\f : int -> bool -> int . f 1 true) (\\x : int . \\y : bool . x)");
-  const auto& application = std::get<ast::appl>(result.first);
-  const auto& lambda = std::get<ast::abst>(*application.func);
-  const auto& type = std::get<ast::type_arrow>(lambda.param_type);
+  auto result = parse("\\f : int -> bool -> int . f");
+  const auto& type = std::get<ast::type_arrow>(std::get<ast::abst>(result.first).param_type);
   EXPECT_TRUE(std::holds_alternative<ast::type_int>(*type.from));
   const auto& result_type = std::get<ast::type_arrow>(*type.to);
   EXPECT_TRUE(std::holds_alternative<ast::type_bool>(*result_type.from));
@@ -117,57 +142,36 @@ TEST(ParserPrecedence, FunctionTypesAssociateRight) {
 
 TEST(ParserControl, AnnotatedLetIfParsed) {
   auto result = parse("let x : int = 5 in if x < 10 then x else 0");
-  EXPECT_TRUE(std::holds_alternative<ast::appl>(result.first));
+  const auto& let = std::get<ast::let_expr>(result.first);
+  ASSERT_TRUE(let.annotation);
+  EXPECT_TRUE(std::holds_alternative<ast::type_int>(*let.annotation));
+  EXPECT_TRUE(std::holds_alternative<ast::ifexpr>(*let.body));
 }
 
-TEST(ParserErrors, UnknownNameRejected) { expect_parse_error("missing", "C001"); }
-
-TEST(ParserErrors, ApplicationTypeMismatchRejected) {
-  expect_parse_error("1 2", "C002");
-  expect_parse_error("(\\x : int . x) true", "C003");
-}
-
-TEST(ParserErrors, OperatorTypeMismatchRejected) { expect_parse_error("true + 1", "C008"); }
-
-TEST(ParserErrors, OperatorDiagnosticsPreserveSpelling) {
-  for (std::string_view op : std::array{"+", "-", "*", "/", "=", "!=", ">", "<"}) {
-    try {
-      auto result = parse("true " + std::string{op} + " 1");
-      (void)result;
-      FAIL() << "expected a type error for " << op;
-    } catch (const parse_err& error) {
-      EXPECT_EQ(error.diag.code, "C008");
-      EXPECT_EQ(error.diag.message, "operator '" + std::string{op} + "' expects 'int' operands, found 'bool'");
-    }
+TEST(ParserSyntax, SemanticallyInvalidExpressionsStillParse) {
+  for (std::string_view source : std::array{"missing", "1 2", "(\\x : int . x) true", "true + 1", "-true",
+                                            "if 1 then 2 else false", "let x : bool = 1 in x", "\\x : int . x"}) {
+    SCOPED_TRACE(source);
+    EXPECT_NO_THROW((void)parse(std::string{source}));
   }
 }
 
-TEST(ParserErrors, IfTypeMismatchRejected) {
-  expect_parse_error("if 1 then 2 else 3", "C004");
-  expect_parse_error("if true then 2 else false", "C005");
-}
-
-TEST(ParserErrors, LetAnnotationMismatchRejected) { expect_parse_error("let x : bool = 1 in x", "C015"); }
-
-TEST(ParserErrors, TopLevelFunctionRejected) { expect_parse_error("\\x : int . x", "C009"); }
-
-TEST(ParserErrors, RemovedSyntaxRejected) {
-  expect_parse_error("type number = Number of int\n1", "C001");
-  expect_parse_error("match 1 with Number n . n", "C001");
-  expect_parse_error("import \"other.luca\" in 1", "C001");
-  expect_parse_error("fix 1", "C001");
-  expect_parse_error("(1, 2)", "A001");
-}
-
-TEST(ParserErrors, OutOfRangeIntegerRejected) { expect_parse_error("2147483648", "B011"); }
-
-TEST(ParserLiterals, MinimumIntegerAccepted) {
+TEST(ParserLiterals, UnaryMinusAndMinimumIntegerPreserved) {
   auto result = parse("-2147483648");
-  EXPECT_EQ(std::get<ast::li_int>(result.first).value, std::numeric_limits<int>::min());
+  const auto& negation = std::get<ast::unary>(result.first);
+  EXPECT_TRUE(std::holds_alternative<tk::op_minus>(negation.op));
+  EXPECT_EQ(std::get<ast::li_int>(*negation.operand).value, 2147483648LL);
+  EXPECT_EQ(std::get<ast::li_int>(*negation.operand).spelling, "2147483648");
 }
 
-TEST(ParserErrors, TrailingTokensRejected) { expect_parse_error("1 2 3", "C002"); }
-
-TEST(ParserErrors, IncompleteTypeRejected) { expect_parse_error("\\x :", "B006"); }
+TEST(ParserErrors, SyntaxAndRangeErrors) {
+  expect_parse_error("2147483648", "B011");
+  expect_parse_error("-2147483649", "B011");
+  expect_parse_error("(1, 2)", "A001");
+  expect_parse_error("1 then 2", "B001");
+  expect_parse_error("\\x :", "B006");
+  expect_parse_error("let = 1 in 2", "B003");
+  expect_parse_error("if true then 1", "B005");
+}
 
 }  // namespace tests
