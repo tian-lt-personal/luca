@@ -70,7 +70,7 @@ class tree_printer {
                      child("inner", *paren.inner, true);
                    },
                    [&](const ast::li_int& literal) {
-                     output_ += std::format("li_int value={} spelling={}\n", literal.value, literal.spelling);
+                     output_ += std::format("li_int value={}\n", literal.value);
                    },
                    [&](const ast::li_bool& literal) { output_ += std::format("li_bool value={}\n", literal.value); },
                    [&](const ast::binop& binop) {

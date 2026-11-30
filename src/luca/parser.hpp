@@ -55,7 +55,6 @@ struct paren {
 };
 struct li_int {
   std::int64_t value;
-  std::string_view spelling;
 };
 struct li_bool {
   bool value;
@@ -72,7 +71,7 @@ struct ifexpr {
 };
 struct term : std::variant<var, abst, appl, let_expr, unary, paren, binop, ifexpr, li_int, li_bool> {};
 
-// Keep the context alive while using the term, its child pointers, names, or literal spellings.
+// Keep the context alive while using the term, its child pointers, or names.
 struct context {
   std::unique_ptr<std::pmr::monotonic_buffer_resource> arena;
 };

@@ -20,9 +20,9 @@ type          ::= "int" | "bool" | "(" type ")" | type "->" type
 
 Application and binary operators associate to the left. Function types associate to the right. Precedence, from tightest to loosest, is application, unary minus, `*` and `/`, `+` and `-`, then comparisons.
 
-Identifiers start with a letter or underscore and may contain letters, digits, and underscores. `//` begins a line comment. Integer literals are checked for range while parsing.
+Identifiers start with a letter or underscore and may contain letters, digits, and underscores. `//` begins a line comment. Integer literals range from 0 to 2147483647; unary minus is a separate operator.
 
-The AST retains binding and variable names, optional `let` annotations, parentheses, unary operators, and integer spellings. Keep the returned AST context alive while accessing the term.
+The AST retains binding and variable names, optional `let` annotations, parentheses, and unary operators. Keep the returned AST context alive while accessing the term.
 
 ## Types
 

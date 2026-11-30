@@ -114,8 +114,8 @@ class parser {
   }
 
  private:
-  parsed parse_expr(prec_level current, assoc_kind assoc, bool allow_min_magnitude = false) {
-    auto left = parse_prefix_expr(allow_min_magnitude);
+  parsed parse_expr(prec_level current, assoc_kind assoc) {
+    auto left = parse_prefix_expr();
     while (true) {
       if (!cur_.has_value()) {
         if (std::holds_alternative<lex_err_eof>(cur_.error())) break;
@@ -140,7 +140,7 @@ class parser {
     return left;
   }
 
-  parsed parse_prefix_expr(bool allow_min_magnitude) {
+  parsed parse_prefix_expr() {
     if (!cur_.has_value()) {
       if (std::holds_alternative<lex_err_eof>(cur_.error()))
         fail({err_loc(cur_.error()), "B006", "unexpected end of input", "complete the expression"});
@@ -154,32 +154,30 @@ class parser {
                           [this](tk::op_minus) -> parsed {
                             auto start = cur_->loc.begin;
                             advance();
-                            auto rhs = parse_expr(prec_level::unary, assoc_kind::right, true);
+                            auto rhs = parse_expr(prec_level::unary, assoc_kind::right);
                             auto end = rhs.loc.end;
                             return {ast::term{ast::unary{tk::op_minus{}, make_term(ctx_, std::move(rhs.term))}},
                                     {start, end}};
                           },
-                          [this, allow_min_magnitude](auto) { return parse_atom(allow_min_magnitude); },
+                          [this](auto) { return parse_atom(); },
                       },
                       cur_->t);
   }
 
-  parsed parse_atom(bool allow_min_magnitude) {
+  parsed parse_atom() {
     auto value = peek();
     auto loc = cur_->loc;
     advance();
     return std::visit(
         overloaded{
             [this, loc](tk::id id) -> parsed { return {ast::term{ast::var{copy_text(ctx_, id.name)}}, loc}; },
-            [this, loc, allow_min_magnitude](tk::li_int lit) -> parsed {
+            [loc](tk::li_int lit) -> parsed {
               std::int64_t value = 0;
               auto [end, err] = std::from_chars(lit.value.data(), lit.value.data() + lit.value.size(), value);
               if (err != std::errc{} || end != lit.value.data() + lit.value.size() ||
-                  value > static_cast<std::int64_t>(std::numeric_limits<int>::max()) + (allow_min_magnitude ? 1 : 0))
-                fail({loc, "B011", "integer literal is out of range",
-                      allow_min_magnitude ? "use a magnitude between 0 and 2147483648"
-                                          : "use an integer between 0 and 2147483647"});
-              return {ast::term{ast::li_int{value, copy_text(ctx_, lit.value)}}, loc};
+                  value > std::numeric_limits<int>::max())
+                fail({loc, "B011", "integer literal is out of range", "use an integer between 0 and 2147483647"});
+              return {ast::term{ast::li_int{value}}, loc};
             },
             [loc](tk::kw_true) -> parsed { return {ast::term{ast::li_bool{true}}, loc}; },
             [loc](tk::kw_false) -> parsed { return {ast::term{ast::li_bool{false}}, loc}; },
