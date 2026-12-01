@@ -270,4 +270,159 @@ TEST(TypedIR, FreeBindingsRespectRegionBlockScopes) {
       integer, std::nullopt, ir::region{{0}, {{{param}, {{local, local_ref}}, ir::yield{param_ref}}}, {ext_ref}}});
   EXPECT_EQ(ir::free_bindings(a, outside_scope), (std::vector<ir::binding_id>{external, local}));
 }
+
+TEST(IRVerify, ElaboratedAndGroupedPrograms) {
+  for (const auto* source : {"\\x : int . x", "let x = 1 in if x < 2 then x + 1 else -x",
+                             "let f = \\x : int . \\y : int . x + y in f 1 2"}) {
+    SCOPED_TRACE(source);
+    auto p = analyze_ir(source);
+    EXPECT_NO_THROW(ir::verify(p.root, p.types));
+    auto grouped = ir::group_currying(p.root.nodes, p.root.term);
+    EXPECT_NO_THROW(ir::verify(p.root.nodes, grouped, p.types));
+  }
+}
+
+TEST(IRVerify, BoundsCyclesAndScopes) {
+  sema::type_arena types;
+  ir::arena a;
+  auto integer = types.integer();
+  auto one = a.add(ir::term{integer, {}, ir::li_int{1}});
+  auto b = a.add(ir::binding{"x", integer, {}});
+  auto ref = a.add(ir::term{integer, {}, ir::var{b}});
+  auto valid = a.add(ir::term{integer, {}, ir::let_expr{b, one, ref}});
+  EXPECT_NO_THROW(ir::verify(a, valid, types));
+  EXPECT_THROW(ir::verify(a, ir::term_id{999}, types), ir::verify_err);
+  try {
+    ir::verify(a, ir::term_id{999}, types);
+    FAIL() << "expected an error";
+  } catch (const ir::verify_err& e) {
+    EXPECT_NE(std::string{e.what()}.find("term_id 999"), std::string::npos);
+  }
+  auto bad_child = a.add(ir::term{integer, {}, ir::unary{ir::unary_op::negate, {999}}});
+  auto bad_binding = a.add(ir::term{integer, {}, ir::var{{999}}});
+  auto bad_type = a.add(ir::term{{999}, {}, ir::li_int{1}});
+  auto bad_bind_type = a.add(ir::binding{"bad", {999}, {}});
+  auto bad_param = a.add(ir::term{integer, {}, ir::let_expr{bad_bind_type, one, one}});
+  auto cyclic = a.add(ir::term{integer, {}, ir::unary{ir::unary_op::negate, {a.term_count()}}});
+  auto self_let = a.add(ir::term{integer, {}, ir::let_expr{b, ref, one}});
+  auto rebind = a.add(ir::term{integer, {}, ir::let_expr{b, one, valid}});
+  for (auto id : {bad_child, bad_binding, bad_type, bad_param, cyclic, ref, self_let, rebind})
+    EXPECT_THROW(ir::verify(a, id, types), ir::verify_err) << id.index;
+
+  // The same occurrence is valid in one scope but unbound in another.
+  auto shared = a.add(ir::term{integer, {}, ir::binop{ir::binary_op::add, valid, ref}});
+  EXPECT_THROW(ir::verify(a, shared, types), ir::verify_err);
+  auto shared_literal = a.add(ir::term{integer, {}, ir::binop{ir::binary_op::add, one, one}});
+  EXPECT_NO_THROW(ir::verify(a, shared_literal, types));
+}
+
+TEST(IRVerify, ExpressionTypesAndChains) {
+  sema::type_arena types;
+  ir::arena a;
+  auto integer = types.integer();
+  auto boolean = types.boolean();
+  auto arrow = types.arrow(integer, integer);
+  auto two_arrows = types.arrow(integer, arrow);
+  auto one = a.add(ir::term{integer, {}, ir::li_int{1}});
+  auto yes = a.add(ir::term{boolean, {}, ir::li_bool{true}});
+  auto x = a.add(ir::binding{"x", integer, {}});
+  auto y = a.add(ir::binding{"y", integer, {}});
+  auto xb = a.add(ir::binding{"bool", boolean, {}});
+  auto fn = a.add(ir::term{arrow, {}, ir::abst{x, one}});
+  auto fn2 = a.add(ir::term{two_arrows, {}, ir::abst_chain{{x, y}, one}});
+  EXPECT_NO_THROW(ir::verify(a, fn2, types));
+  auto call = a.add(ir::term{integer, {}, ir::appl_chain{fn2, {one, one}}});
+  EXPECT_NO_THROW(ir::verify(a, call, types));
+  std::vector<ir::term_id> bad;
+  bad.push_back(a.add(ir::term{integer, {}, ir::appl{fn, yes}}));
+  bad.push_back(a.add(ir::term{integer, {}, ir::ifexpr{one, one, one}}));
+  bad.push_back(a.add(ir::term{integer, {}, ir::ifexpr{yes, one, yes}}));
+  bad.push_back(a.add(ir::term{integer, {}, ir::binop{ir::binary_op::add, one, yes}}));
+  bad.push_back(a.add(ir::term{boolean, {}, ir::binop{ir::binary_op::equal, fn, fn}}));
+  bad.push_back(a.add(ir::term{arrow, {}, ir::abst_chain{{x}, one}}));
+  bad.push_back(a.add(ir::term{integer, {}, ir::appl_chain{fn, {one}}}));
+  bad.push_back(a.add(ir::term{two_arrows, {}, ir::abst_chain{{x, xb}, one}}));
+  bad.push_back(a.add(ir::term{two_arrows, {}, ir::abst_chain{{x, x}, one}}));
+  bad.push_back(a.add(ir::term{integer, {}, ir::appl_chain{fn2, {one, yes}}}));
+  bad.push_back(a.add(ir::term{integer, {}, ir::appl_chain{fn, {one, one}}}));
+  for (auto id : bad) EXPECT_THROW(ir::verify(a, id, types), ir::verify_err) << id.index;
+}
+
+TEST(IRVerify, Regions) {
+  sema::type_arena types;
+  ir::arena a;
+  auto integer = types.integer();
+  auto boolean = types.boolean();
+  auto p = a.add(ir::binding{"p", integer, {}});
+  auto q = a.add(ir::binding{"q", integer, {}});
+  auto local = a.add(ir::binding{"local", integer, {}});
+  auto one = a.add(ir::term{integer, {}, ir::li_int{1}});
+  auto yes = a.add(ir::term{boolean, {}, ir::li_bool{true}});
+  auto p_ref = a.add(ir::term{integer, {}, ir::var{p}});
+  auto q_ref = a.add(ir::term{integer, {}, ir::var{q}});
+  auto local_ref = a.add(ir::term{integer, {}, ir::var{local}});
+  ir::region r{{0},
+               {{{p}, {{local, p_ref}}, ir::branch{yes, {{1}, {local_ref}}, {{2}, {}}}},
+                {{q}, {}, ir::jump{{2}, {}}},
+                {{}, {}, ir::yield{one}}},
+               {one}};
+  auto check = [&](const ir::region& region) { return a.add(ir::term{integer, {}, region}); };
+  EXPECT_NO_THROW(ir::verify(a, check(r), types));
+  auto outer = a.add(ir::binding{"outer", integer, {}});
+  auto outer_ref = a.add(ir::term{integer, {}, ir::var{outer}});
+  auto captured = r;
+  captured.entry_args[0] = outer_ref;
+  auto captured_region = check(captured);
+  auto lambda = a.add(ir::term{types.arrow(integer, integer), {}, ir::abst{outer, captured_region}});
+  EXPECT_NO_THROW(ir::verify(a, lambda, types));
+  auto bad = r;
+  bad.blocks[0].definitions[0].value = local_ref;
+  EXPECT_THROW(ir::verify(a, check(bad), types), ir::verify_err);
+  bad = r;
+  bad.blocks[0].definitions[0].value = yes;
+  EXPECT_THROW(ir::verify(a, check(bad), types), ir::verify_err);
+  bad = r;
+  std::get<ir::branch>(bad.blocks[0].end).cond = one;
+  EXPECT_THROW(ir::verify(a, check(bad), types), ir::verify_err);
+  bad = r;
+  bad.entry_args[0] = yes;
+  EXPECT_THROW(ir::verify(a, check(bad), types), ir::verify_err);
+  bad = r;
+  bad.entry_args.clear();
+  EXPECT_THROW(ir::verify(a, check(bad), types), ir::verify_err);
+  bad = r;
+  std::get<ir::branch>(bad.blocks[0].end).then_jump.args[0] = yes;
+  EXPECT_THROW(ir::verify(a, check(bad), types), ir::verify_err);
+  bad = r;
+  std::get<ir::branch>(bad.blocks[0].end).then_jump.args.clear();
+  EXPECT_THROW(ir::verify(a, check(bad), types), ir::verify_err);
+  bad = r;
+  bad.blocks[2].end = ir::yield{yes};
+  EXPECT_THROW(ir::verify(a, check(bad), types), ir::verify_err);
+  bad = r;
+  bad.blocks[2].end = ir::jump{{0}, {one}};
+  EXPECT_THROW(ir::verify(a, check(bad), types), ir::verify_err);
+  bad = r;
+  bad.blocks.push_back({{}, {}, ir::jump{{3}, {}}});
+  EXPECT_THROW(ir::verify(a, check(bad), types), ir::verify_err);
+  bad = r;
+  bad.blocks[2].end = ir::jump{{999}, {}};
+  EXPECT_THROW(ir::verify(a, check(bad), types), ir::verify_err);
+  bad = r;
+  bad.entry = {999};
+  EXPECT_THROW(ir::verify(a, check(bad), types), ir::verify_err);
+  bad = r;
+  bad.blocks.clear();
+  EXPECT_THROW(ir::verify(a, check(bad), types), ir::verify_err);
+  bad = r;
+  bad.blocks[0].params.push_back(p);
+  bad.entry_args.push_back(one);
+  EXPECT_THROW(ir::verify(a, check(bad), types), ir::verify_err);
+  bad = r;
+  bad.blocks[1].params[0] = {999};
+  EXPECT_THROW(ir::verify(a, check(bad), types), ir::verify_err);
+  bad = r;
+  bad.blocks[2].end = ir::yield{q_ref};
+  EXPECT_THROW(ir::verify(a, check(bad), types), ir::verify_err);
+}
 }  // namespace tests

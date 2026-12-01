@@ -1,0 +1,5 @@
+// Functions take one argument at a time. add 10 returns another function.
+// The result is 17.
+let add : int -> int -> int = \x : int . \y : int . x + y in
+let add_ten : int -> int = add 10 in
+add_ten 7
