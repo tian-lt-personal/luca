@@ -1,3 +1,4 @@
+// A let-bound function, arithmetic, and a conditional. The result is 49.
 let square = \x : int . x * x in
 let value = square 7 in
 if value > 40 then value else 0

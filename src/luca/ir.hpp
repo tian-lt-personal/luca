@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <variant>
 #include <vector>
@@ -143,6 +144,13 @@ struct root {
   arena nodes;
   term_id term;
 };
+
+struct verify_err : std::runtime_error {
+  using std::runtime_error::runtime_error;
+};
+
+void verify(const arena& nodes, term_id root, const sema::type_arena& types);
+void verify(const root& program_root, const sema::type_arena& types);
 
 // Preorder over syntactic occurrences; does not follow edges. Do not mutate nodes.
 void traverse(const arena& nodes, term_id root, const std::function<void(term_id, const term&)>& visitor);

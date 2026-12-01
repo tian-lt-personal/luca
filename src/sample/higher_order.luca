@@ -1,0 +1,7 @@
+// Pass functions as arguments and return a composed function. The result is 64.
+let compose : (int -> int) -> (int -> int) -> int -> int =
+  \f : int -> int . \g : int -> int . \x : int . f (g x) in
+let double = \x : int . x * 2 in
+let square = \x : int . x * x in
+let square_after_double = compose square double in
+square_after_double 4

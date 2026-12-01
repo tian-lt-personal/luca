@@ -1,0 +1,6 @@
+// The function captures the first offset; the later let shadows its name.
+// The result is 113.
+let offset = 10 in
+let add_offset = \x : int . x + offset in
+let offset = 100 in
+add_offset 3 + offset

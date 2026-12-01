@@ -1,0 +1,6 @@
+// Nested conditionals, comparisons, and integer negation. The result is 5.
+let abs = \x : int . if x < 0 then -x else x in
+let clamp = \limit : int . \x : int .
+  if x < -limit then -limit else if x > limit then limit else x in
+let within_limit = clamp 5 (-7) in
+if (within_limit = -5) != false then abs within_limit else 0

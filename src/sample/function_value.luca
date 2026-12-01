@@ -1,0 +1,2 @@
+// A program can itself produce a function, without applying it here.
+\x : int . if x < 0 then -x else x
