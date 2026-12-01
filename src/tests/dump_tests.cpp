@@ -64,7 +64,7 @@ TEST(AstDumpStructure, InvalidOperatorIsVisible) {
 
 TEST(IrDump, TypesAndShadowedBindings) {
   auto parsed = parse("let x = 1 in let x = x + 1 in x");
-  auto result = compile(parsed.first);
+  auto result = elaborate(parsed.first);
   EXPECT_EQ(dump(result.root, result.types),
             "let type=int binding=x#0:int\n"
             "|-bound: li_int type=int value=1\n"
@@ -77,19 +77,19 @@ TEST(IrDump, TypesAndShadowedBindings) {
 
 TEST(IrDump, ExpressionFormsAndOperators) {
   auto parsed = parse("if true then -(1) else (\\x : int . x) 2");
-  auto result = compile(parsed.first);
+  auto result = elaborate(parsed.first);
   EXPECT_EQ(dump(result.root, result.types),
             "ifexpr type=int\n"
             "|-cond: li_bool type=bool value=true\n"
             "|-then: unary type=int op=-\n"
             "| `-operand: li_int type=int value=1\n"
             "`-else: appl type=int\n"
-            "  |-func: abst type=(int -> int) param=x#0:int\n"
+            "  |-func: abst type=int -> int param=x#0:int\n"
             "  | `-body: var type=int binding=x#0:int\n"
             "  `-arg: li_int type=int value=2\n");
   for (const auto* op : {"+", "-", "*", "/", "=", "!=", ">", "<"}) {
     auto expression = parse(std::string{"1 "} + op + " 2");
-    auto typed = compile(expression.first);
+    auto typed = elaborate(expression.first);
     const auto expected_type = op[0] == '=' || op[0] == '!' || op[0] == '>' || op[0] == '<' ? "bool" : "int";
     EXPECT_EQ(dump(typed.root, typed.types),
               std::string{"binop type="} + expected_type + " op=" + op +
@@ -99,16 +99,26 @@ TEST(IrDump, ExpressionFormsAndOperators) {
 
 TEST(IrDump, GroupedFunctionsAndApplications) {
   auto parsed = parse("(\\x : int . \\y : int . x + y) 1 2");
-  auto result = compile(parsed.first);
+  auto result = elaborate(parsed.first);
   result.root.term = ir::group_currying(result.root.nodes, result.root.term);
   EXPECT_EQ(dump(result.root, result.types),
             "appl_chain type=int\n"
-            "|-func: abst_chain type=(int -> (int -> int)) params=[x#0:int, y#1:int]\n"
+            "|-func: abst_chain type=int -> int -> int params=[x#0:int, y#1:int]\n"
             "| `-body: binop type=int op=+\n"
             "|   |-left: var type=int binding=x#0:int\n"
             "|   `-right: var type=int binding=y#1:int\n"
             "|-arg[0]: li_int type=int value=1\n"
             "`-arg[1]: li_int type=int value=2\n");
+}
+
+TEST(IrDump, LeftNestedFunctionType) {
+  auto parsed = parse("\\f : int -> int . f 1");
+  auto result = elaborate(parsed.first);
+  EXPECT_EQ(dump(result.root, result.types),
+            "abst type=(int -> int) -> int param=f#0:int -> int\n"
+            "`-body: appl type=int\n"
+            "  |-func: var type=int -> int binding=f#0:int -> int\n"
+            "  `-arg: li_int type=int value=1\n");
 }
 
 TEST(IrDump, RegionControlFlow) {

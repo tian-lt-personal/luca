@@ -156,6 +156,22 @@ class parser {
                           [this](tk::op_minus) -> parsed {
                             auto start = cur_->loc.begin;
                             advance();
+                            // The one extra magnitude allowed under unary minus has no
+                            // positive int representation. Keep application precedence.
+                            if (cur_.has_value()) {
+                              if (auto* lit = std::get_if<tk::li_int>(&cur_->t)) {
+                                std::uint64_t magnitude = 0;
+                                auto [end, err] = std::from_chars(lit->value.data(),
+                                                                  lit->value.data() + lit->value.size(), magnitude);
+                                if (err == std::errc{} && end == lit->value.data() + lit->value.size() &&
+                                    magnitude == std::uint64_t{std::numeric_limits<std::int32_t>::max()} + 1 &&
+                                    (!next_.has_value() || !starts_expr(next_->t))) {
+                                  auto loc = src_range{start, cur_->loc.end};
+                                  advance();
+                                  return {ast::term{ast::li_int{std::numeric_limits<std::int32_t>::min()}}, loc};
+                                }
+                              }
+                            }
                             auto rhs = parse_expr(prec_level::unary, assoc_kind::right);
                             auto end = rhs.loc.end;
                             return {ast::term{ast::unary{tk::op_minus{}, make_term(ctx_, std::move(rhs.term))}},
@@ -174,10 +190,9 @@ class parser {
         overloaded{
             [this, loc](tk::id id) -> parsed { return {ast::term{ast::var{copy_text(ctx_, id.name)}}, loc}; },
             [loc](tk::li_int lit) -> parsed {
-              std::int64_t value = 0;
+              std::int32_t value = 0;
               auto [end, err] = std::from_chars(lit.value.data(), lit.value.data() + lit.value.size(), value);
-              if (err != std::errc{} || end != lit.value.data() + lit.value.size() ||
-                  value > std::numeric_limits<int>::max())
+              if (err != std::errc{} || end != lit.value.data() + lit.value.size())
                 fail({loc, "B011", "integer literal is out of range", "use an integer between 0 and 2147483647"});
               return {ast::term{ast::li_int{value}}, loc};
             },
@@ -240,11 +255,15 @@ class parser {
     auto name = copy_text(ctx_, id->name);
     advance();
     expect<tk::op_colon>("':'");
+    check_cur();
+    auto type_start = cur_->loc.begin;
     auto param_type = parse_type();
+    auto type_end = previous_loc_.end;
     expect<tk::op_dot>("'.'");
     auto body = parse_expr(prec_level::lowest, assoc_kind::left);
     auto end = body.loc.end;
-    return {ast::term{ast::abst{name, std::move(param_type), make_term(ctx_, std::move(body.term))}}, {start, end}};
+    return {ast::term{ast::abst{name, std::move(param_type), make_term(ctx_, std::move(body.term)),
+                                {type_start, type_end}}}, {start, end}};
   }
 
   parsed parse_let() {
@@ -301,6 +320,7 @@ class parser {
   }
 
   void advance() noexcept {
+    if (cur_.has_value()) previous_loc_ = cur_->loc;
     cur_ = next_;
     next_ = lex_.next();
   }
@@ -329,6 +349,7 @@ class parser {
   ast::context ctx_;
   lex_result cur_;
   lex_result next_;
+  src_range previous_loc_{};
 };
 
 }  // namespace

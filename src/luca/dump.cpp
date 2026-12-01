@@ -112,20 +112,9 @@ class ir_printer {
   }
 
  private:
-  std::string type_name(sema::type_id id) const {
-    return std::visit(overloaded{
-                          [](sema::type_int) { return std::string{"int"}; },
-                          [](sema::type_bool) { return std::string{"bool"}; },
-                          [&](sema::type_arrow arrow) {
-                            return std::format("({} -> {})", type_name(arrow.from), type_name(arrow.to));
-                          },
-                      },
-                      types_.get(id));
-  }
-
   std::string binding_name(ir::binding_id id) const {
     const auto& binding = nodes_.get(id);
-    return std::format("{}#{}:{}", binding.name, id.index, type_name(binding.type));
+    return std::format("{}#{}:{}", binding.name, id.index, sema::format(types_, binding.type));
   }
 
   template <class F>
@@ -143,7 +132,7 @@ class ir_printer {
 
   void print(ir::term_id id) {
     const auto& term = nodes_.get(id);
-    const auto type = type_name(term.type);
+    const auto type = sema::format(types_, term.type);
     std::visit(overloaded{
                    [&](const ir::li_int& x) { output_ += std::format("li_int type={} value={}\n", type, x.value); },
                    [&](const ir::li_bool& x) { output_ += std::format("li_bool type={} value={}\n", type, x.value); },

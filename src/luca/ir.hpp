@@ -33,7 +33,7 @@ struct binding {
   std::optional<src_range> loc;
 };
 struct li_int {
-  std::int64_t value;
+  std::int32_t value;
 };
 struct li_bool {
   bool value;
@@ -106,11 +106,15 @@ struct block {
 };
 // Entry and jump arguments initialize block parameters in order. Branch
 // conditions are boolean; yields have the region's type.
+// The control-flow graph must be acyclic (forward-only in a topological order).
 struct region {
   block_id entry;
   std::vector<block> blocks;
   std::vector<term_id> entry_args;
 };
+
+// Checks all blocks, including unreachable ones; invalid targets return false.
+bool is_acyclic(const region& r);
 
 using term_value =
     std::variant<li_int, li_bool, var, abst, appl, abst_chain, appl_chain, let_expr, unary, binop, ifexpr, region>;
@@ -143,7 +147,7 @@ struct root {
 // Preorder over syntactic occurrences; does not follow edges. Do not mutate nodes.
 void traverse(const arena& nodes, term_id root, const std::function<void(term_id, const term&)>& visitor);
 
-// Bottom-up over occurrences; copies nodes, preserving the input. Replacements
+// Bottom-up over occurrences; preserves unchanged nodes and the input. Replacements
 // must retain type and scope. Shared IDs do not imply shared evaluation.
 term_id rewrite(arena& nodes, term_id root, const std::function<term_id(arena&, term_id)>& transform);
 

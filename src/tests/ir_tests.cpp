@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstdint>
+#include <limits>
 #include <sema.hpp>
 #include <stdexcept>
 #include <string>
@@ -11,7 +13,7 @@ namespace tests {
 namespace {
 program analyze_ir(std::string source) {
   auto parsed = parse(source);
-  return compile(parsed.first);
+  return elaborate(parsed.first);
 }
 
 template <class T>
@@ -57,6 +59,30 @@ TEST(TypedIR, LoweringFormsAndOperators) {
   auto signature = std::get<sema::type_arrow>(r.types.get(a.get(app.func).type));
   EXPECT_EQ(signature.from, r.types.integer());
   EXPECT_EQ(signature.to, r.types.integer());
+}
+
+TEST(TypedIR, MinimumIntegerLiteralLowersDirectly) {
+  auto r = analyze_ir("-2147483648");
+  EXPECT_EQ(value<ir::li_int>(r.root.nodes, r.root.term).value, std::numeric_limits<std::int32_t>::min());
+  EXPECT_EQ(r.root.nodes.get(r.root.term).type, r.types.integer());
+}
+
+TEST(TypedIR, RewriteCopiesOnlyChangedAncestors) {
+  auto r = analyze_ir("(1 + 2) * 3");
+  auto& nodes = r.root.nodes;
+  auto product = value<ir::binop>(nodes, r.root.term);
+  auto sum = value<ir::binop>(nodes, product.left);
+  auto count = nodes.term_count();
+  auto changed = ir::rewrite(nodes, r.root.term, [&](ir::arena& arena, ir::term_id id) {
+    if (id != sum.left) return id;
+    return arena.add(ir::term{r.types.integer(), std::nullopt, ir::li_int{4}});
+  });
+  EXPECT_EQ(nodes.term_count(), count + 3);
+  auto new_product = value<ir::binop>(nodes, changed);
+  auto new_sum = value<ir::binop>(nodes, new_product.left);
+  EXPECT_EQ(new_product.right, product.right);
+  EXPECT_EQ(new_sum.right, sum.right);
+  EXPECT_EQ(value<ir::li_int>(nodes, new_sum.left).value, 4);
 }
 
 TEST(TypedIR, ShadowingCaptureAndLifetime) {
@@ -112,6 +138,16 @@ TEST(TypedIR, RegionTraversalAndOccurrenceRewrite) {
   std::vector<ir::term_id> visited;
   ir::traverse(a, root, [&](auto id, const auto&) { visited.push_back(id); });
   EXPECT_EQ(visited, (std::vector<ir::term_id>{root, one, one, capture, ref, cond, one, ref, one, one}));
+  auto count = a.term_count();
+  std::vector<ir::term_id> transformed;
+  auto unchanged = ir::rewrite(a, root, [&](ir::arena&, ir::term_id id) {
+    transformed.push_back(id);
+    return id;
+  });
+  EXPECT_EQ(unchanged, root);
+  EXPECT_EQ(a.term_count(), count);
+  EXPECT_EQ(transformed.back(), root);
+  EXPECT_EQ(transformed.size(), visited.size());
   int replacements = 0;
   auto rewritten = ir::rewrite(a, root, [&](ir::arena& nodes, ir::term_id id) {
     auto expr = nodes.get(id);
@@ -137,6 +173,24 @@ TEST(TypedIR, RegionTraversalAndOccurrenceRewrite) {
   EXPECT_EQ(value<ir::var>(a, new_lambda.body).binding, input);
   EXPECT_EQ(value<ir::li_int>(a, one).value, 1);
   EXPECT_THROW(ir::rewrite(a, one, [&](ir::arena&, ir::term_id) { return cond; }), std::invalid_argument);
+}
+
+TEST(TypedIR, RegionCycleDetection) {
+  ir::region r{{0}, {{{}, {}, ir::branch{{0}, {{1}, {}}, {{2}, {}}}},
+                     {{}, {}, ir::jump{{2}, {}}},
+                     {{}, {}, ir::yield{{0}}}}, {}};
+  EXPECT_TRUE(ir::is_acyclic(r));
+  r.blocks[2].end = ir::jump{{0}, {}};
+  EXPECT_FALSE(ir::is_acyclic(r));
+  r.blocks[2].end = ir::yield{{0}};
+  r.blocks.push_back({{}, {}, ir::jump{{3}, {}}});
+  EXPECT_FALSE(ir::is_acyclic(r));
+  r.blocks[3].end = ir::jump{{1}, {}};
+  EXPECT_TRUE(ir::is_acyclic(r));
+  r.blocks[3].end = ir::jump{{4}, {}};
+  EXPECT_FALSE(ir::is_acyclic(r));
+  r.entry = {4};
+  EXPECT_FALSE(ir::is_acyclic(r));
 }
 
 TEST(TypedIR, GroupCurryingPreservesPartialApplicationAndOrder) {
