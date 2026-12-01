@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstdint>
+#include <limits>
 #include <parser.hpp>
 #include <string>
 #include <string_view>
@@ -174,13 +176,19 @@ TEST(ParserLiterals, UnaryMinusAndLargestIntegerPreserved) {
   const auto& negation = std::get<ast::unary>(result.first);
   EXPECT_TRUE(std::holds_alternative<tk::op_minus>(negation.op));
   EXPECT_EQ(std::get<ast::li_int>(*negation.operand).value, 2147483647);
+  EXPECT_EQ(std::get<ast::li_int>(parse("2147483647").first).value, std::numeric_limits<std::int32_t>::max());
+  auto minimum = parse("-2147483648");
+  EXPECT_EQ(std::get<ast::li_int>(minimum.first).value, std::numeric_limits<std::int32_t>::min());
+  EXPECT_EQ(minimum.first.loc, (src_range{0, 11}));
+  EXPECT_EQ(std::get<ast::li_int>(parse("-0002147483648").first).value, std::numeric_limits<std::int32_t>::min());
 }
 
 TEST(ParserErrors, SyntaxAndRangeErrors) {
   expect_parse_error("2147483648", "B011");
-  expect_parse_error("-2147483648", "B011");
   expect_parse_error("-(2147483648)", "B011");
   expect_parse_error("-2147483649", "B011");
+  expect_parse_error("-2147483648 x", "B011");
+  expect_parse_error("999999999999999999999999999999999999", "B011");
   expect_parse_error("(1, 2)", "A001");
   expect_parse_error("1 then 2", "B001");
   expect_parse_error("\\x :", "B006");

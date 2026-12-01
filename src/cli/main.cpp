@@ -52,7 +52,7 @@ int main(int argc, char** argv) {
     if (ast_dump)
       std::cout << dump(term);
     else if (ir_dump) {
-      auto result = compile(term);
+      auto result = elaborate(term);
       std::cout << dump(result.root, result.types);
     } else
       std::cout << gen_cpp23(term, ctx);

@@ -35,6 +35,7 @@ struct abst {
   std::string_view name;
   type param_type;
   term* body;
+  src_range param_type_loc{};
 };
 struct appl {
   term* func;
@@ -54,7 +55,7 @@ struct paren {
   term* inner;
 };
 struct li_int {
-  std::int64_t value;
+  std::int32_t value;
 };
 struct li_bool {
   bool value;

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <flat_map>
+#include <string>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -33,5 +34,7 @@ class type_arena {
   std::vector<type> types_;
   std::flat_map<std::pair<std::size_t, std::size_t>, type_id> arrows_;
 };
+
+std::string format(const type_arena& types, type_id id);
 
 }  // namespace sema

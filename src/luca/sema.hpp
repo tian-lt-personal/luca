@@ -7,6 +7,7 @@
 #include "parser.hpp"
 #include "type.hpp"
 
+// Top-level expressions may have any type, including function types.
 struct program {
   sema::type_arena types;
   sema::type_id type;
@@ -18,4 +19,4 @@ struct sema_err : std::runtime_error {
   explicit sema_err(diagnostic d) : std::runtime_error{d.message}, diag{std::move(d)} {}
 };
 
-program compile(const ast::term& term);
+program elaborate(const ast::term& term);

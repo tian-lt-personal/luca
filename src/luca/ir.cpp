@@ -1,6 +1,7 @@
 #include "ir.hpp"
 
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 
 #include "mp.hpp"
@@ -18,51 +19,54 @@ binding_id arena::add(binding b) {
 }
 
 namespace {
-template <class F>
-void children(term_value& value, F&& f) {
-  auto jump_args = [&f](jump& j) {
+template <class V, class T>
+using maybe_const = std::conditional_t<std::is_const_v<V>, const T, T>;
+
+template <class V, class F>
+void children(V& value, F&& f) {
+  auto jump_args = [&f](maybe_const<V, jump>& j) {
     for (auto& arg : j.args) f(arg);
   };
   std::visit(overloaded{
-                 [](li_int&) {},
-                 [](li_bool&) {},
-                 [](var&) {},
-                 [&f](abst& x) { f(x.body); },
-                 [&f](appl& x) {
+                 [](maybe_const<V, li_int>&) {},
+                 [](maybe_const<V, li_bool>&) {},
+                 [](maybe_const<V, var>&) {},
+                 [&f](maybe_const<V, abst>& x) { f(x.body); },
+                 [&f](maybe_const<V, appl>& x) {
                    f(x.func);
                    f(x.arg);
                  },
-                 [&f](abst_chain& x) { f(x.body); },
-                 [&f](appl_chain& x) {
+                 [&f](maybe_const<V, abst_chain>& x) { f(x.body); },
+                 [&f](maybe_const<V, appl_chain>& x) {
                    f(x.func);
                    for (auto& arg : x.args) f(arg);
                  },
-                 [&f](let_expr& x) {
+                 [&f](maybe_const<V, let_expr>& x) {
                    f(x.bound);
                    f(x.body);
                  },
-                 [&f](unary& x) { f(x.operand); },
-                 [&f](binop& x) {
+                 [&f](maybe_const<V, unary>& x) { f(x.operand); },
+                 [&f](maybe_const<V, binop>& x) {
                    f(x.left);
                    f(x.right);
                  },
-                 [&f](ifexpr& x) {
+                 [&f](maybe_const<V, ifexpr>& x) {
                    f(x.cond);
                    f(x.then);
                    f(x.els);
                  },
-                 [&f, &jump_args](region& r) {
+                 [&f, &jump_args](maybe_const<V, region>& r) {
                    for (auto& arg : r.entry_args) f(arg);
                    for (auto& b : r.blocks) {
                      for (auto& d : b.definitions) f(d.value);
                      std::visit(overloaded{
-                                    [&jump_args](jump& j) { jump_args(j); },
-                                    [&f, &jump_args](branch& b) {
+                                    [&jump_args](maybe_const<V, jump>& j) { jump_args(j); },
+                                    [&f, &jump_args](maybe_const<V, branch>& b) {
                                       f(b.cond);
                                       jump_args(b.then_jump);
                                       jump_args(b.else_jump);
                                     },
-                                    [&f](yield& y) { f(y.value); },
+                                    [&f](maybe_const<V, yield>& y) { f(y.value); },
                                 },
                                 b.end);
                    }
@@ -72,18 +76,50 @@ void children(term_value& value, F&& f) {
 }
 }  // namespace
 
+bool is_acyclic(const region& r) {
+  if (r.entry.index >= r.blocks.size()) return false;
+  std::vector<unsigned char> state(r.blocks.size());
+  auto visit = [&](this auto&& visit, block_id id) -> bool {
+    if (id.index >= r.blocks.size() || state[id.index] == 1) return false;
+    if (state[id.index] == 2) return true;
+    state[id.index] = 1;
+    bool ok = std::visit(overloaded{
+                             [&](const jump& j) { return visit(j.target); },
+                             [&](const branch& b) { return visit(b.then_jump.target) && visit(b.else_jump.target); },
+                             [](const yield&) { return true; },
+                         },
+                         r.blocks[id.index].end);
+    state[id.index] = 2;
+    return ok;
+  };
+  for (std::size_t i = 0; i < r.blocks.size(); ++i)
+    if (!visit({i})) return false;
+  return true;
+}
+
 void traverse(const arena& nodes, term_id root, const std::function<void(term_id, const term&)>& visitor) {
   const auto& expr = nodes.get(root);
   visitor(root, expr);
-  auto value = expr.value;
-  children(value, [&](term_id& child) { traverse(nodes, child, visitor); });
+  children(expr.value, [&](term_id child) { traverse(nodes, child, visitor); });
 }
 
 term_id rewrite(arena& nodes, term_id root, const std::function<term_id(arena&, term_id)>& transform) {
-  auto expr = nodes.get(root);
-  children(expr.value, [&](term_id& child) { child = rewrite(nodes, child, transform); });
-  const auto type = expr.type;
-  auto rewritten = nodes.add(std::move(expr));
+  const auto type = nodes.get(root).type;
+  std::vector<term_id> rewritten_children;
+  children(nodes.get(root).value, [&](term_id child) { rewritten_children.push_back(child); });
+  bool changed = false;
+  for (auto& child : rewritten_children) {
+    auto rewritten_child = rewrite(nodes, child, transform);
+    changed |= rewritten_child != child;
+    child = rewritten_child;
+  }
+  auto rewritten = root;
+  if (changed) {
+    auto expr = nodes.get(root);
+    std::size_t i = 0;
+    children(expr.value, [&](term_id& child) { child = rewritten_children[i++]; });
+    rewritten = nodes.add(std::move(expr));
+  }
   auto result = transform(nodes, rewritten);
   if (nodes.get(result).type != type) throw std::invalid_argument{"IR rewrite changed expression type"};
   return result;

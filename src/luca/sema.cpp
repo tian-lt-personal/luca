@@ -19,6 +19,19 @@ type_id type_arena::arrow(type_id from, type_id to) {
   arrows_.emplace(key, id);
   return id;
 }
+
+std::string format(const type_arena& types, type_id id) {
+  return std::visit(overloaded{
+                        [](type_int) { return std::string{"int"}; },
+                        [](type_bool) { return std::string{"bool"}; },
+                        [&](type_arrow a) {
+                          auto from = format(types, a.from);
+                          if (std::holds_alternative<type_arrow>(types.get(a.from))) from = "(" + from + ")";
+                          return from + " -> " + format(types, a.to);
+                        },
+                    },
+                    types.get(id));
+}
 }  // namespace sema
 
 namespace {
@@ -49,21 +62,54 @@ class analyzer {
                       ty);
   }
 
-  std::string describe(sema::type_id id) const {
-    return std::visit(overloaded{
-                          [](sema::type_int) { return std::string{"int"}; },
-                          [](sema::type_bool) { return std::string{"bool"}; },
-                          [this](sema::type_arrow a) { return "(" + describe(a.from) + " -> " + describe(a.to) + ")"; },
-                      },
-                      types_.get(id));
+  void mismatch(src_range loc, sema::type_id expected, sema::type_id actual) const {
+    if (actual != expected)
+      fail(loc, "C002", "type mismatch: expected " + sema::format(types_, expected) + ", found " +
+                            sema::format(types_, actual));
   }
 
   ir::term_id check(const ast::term& t, sema::type_id expected) {
-    auto expr = synthesize(t);
-    auto actual = nodes_.get(expr).type;
-    if (actual != expected)
-      fail(t.loc, "C002", "type mismatch: expected " + describe(expected) + ", found " + describe(actual));
-    return expr;
+    return std::visit(overloaded{
+                          [&](const ast::paren& p) { return check(*p.inner, expected); },
+                          [&](const ast::let_expr& let) {
+                            auto value = let.annotation ? check(*let.bound, convert(*let.annotation))
+                                                        : synthesize(*let.bound);
+                            auto bound = nodes_.add(ir::binding{std::string{let.name}, nodes_.get(value).type,
+                                                                std::nullopt});
+                            bindings_.push_back(bound);
+                            auto body = check(*let.body, expected);
+                            bindings_.pop_back();
+                            return make(t, expected, ir::let_expr{bound, value, body});
+                          },
+                          [&](const ast::ifexpr& c) {
+                            auto cond = check(*c.cond, types_.boolean());
+                            auto then_expr = check(*c.then, expected);
+                            auto else_expr = check(*c.els, expected);
+                            return make(t, expected, ir::ifexpr{cond, then_expr, else_expr});
+                          },
+                          [&](const ast::abst& a) {
+                            auto* arrow = std::get_if<sema::type_arrow>(&types_.get(expected));
+                            if (!arrow) {
+                              auto expr = synthesize(t);
+                              mismatch(t.loc, expected, nodes_.get(expr).type);
+                              return expr;
+                            }
+                            auto sig = *arrow;
+                            auto param_type = convert(a.param_type);
+                            mismatch(a.param_type_loc, sig.from, param_type);
+                            auto param = nodes_.add(ir::binding{std::string{a.name}, param_type, std::nullopt});
+                            bindings_.push_back(param);
+                            auto body = check(*a.body, sig.to);
+                            bindings_.pop_back();
+                            return make(t, expected, ir::abst{param, body});
+                          },
+                          [&](const auto&) {
+                            auto expr = synthesize(t);
+                            mismatch(t.loc, expected, nodes_.get(expr).type);
+                            return expr;
+                          },
+                      },
+                      t);
   }
 
   template <class T>
@@ -94,7 +140,7 @@ class analyzer {
               auto func = synthesize(*a.func);
               auto func_type = nodes_.get(func).type;
               auto* arrow = std::get_if<sema::type_arrow>(&types_.get(func_type));
-              if (!arrow) fail(a.func->loc, "C003", "cannot apply a value of type " + describe(func_type));
+              if (!arrow) fail(a.func->loc, "C003", "cannot apply a value of type " + sema::format(types_, func_type));
               auto sig = *arrow;
               auto arg = check(*a.arg, sig.from);
               return make(t, sig.to, ir::appl{func, arg});
@@ -173,4 +219,4 @@ class analyzer {
 };
 }  // namespace
 
-program compile(const ast::term& t) { return analyzer{}.run(t); }
+program elaborate(const ast::term& t) { return analyzer{}.run(t); }

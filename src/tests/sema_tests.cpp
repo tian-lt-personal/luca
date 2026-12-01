@@ -11,7 +11,7 @@ namespace {
 
 program analyze(std::string source) {
   auto parsed = parse(source);
-  return compile(parsed.first);
+  return elaborate(parsed.first);
 }
 
 void expect_error(std::string source, std::string_view code, std::string_view location) {
@@ -77,6 +77,17 @@ TEST(SemanticTypes, NestedArrowsRemainDistinct) {
   EXPECT_EQ(outer.from, inner.to);
 }
 
+TEST(SemanticTypes, TopLevelFunctionAndFormatting) {
+  auto result = analyze("\\x : int . x");
+  EXPECT_EQ(result.root.nodes.get(result.root.term).type, result.type);
+  EXPECT_TRUE(std::holds_alternative<ir::abst>(result.root.nodes.get(result.root.term).value));
+  EXPECT_EQ(sema::format(result.types, result.type), "int -> int");
+  auto left = result.types.arrow(result.type, result.types.integer());
+  auto right = result.types.arrow(result.types.integer(), result.type);
+  EXPECT_EQ(sema::format(result.types, left), "(int -> int) -> int");
+  EXPECT_EQ(sema::format(result.types, right), "int -> int -> int");
+}
+
 TEST(SemanticBindings, NonrecursiveAndMonomorphic) {
   expect_error("let x = x in x", "C001", "x");
   expect_error("let id = \\x : int . x in id true", "C002", "true");
@@ -93,7 +104,7 @@ TEST(SemanticErrors, LocatedDiagnostics) {
   expect_error("1 2", "C003", "1");
   expect_error("(\\x : int . x) true", "C002", "true");
   expect_error("let x : bool = 1 in x", "C002", "1");
-  expect_error("let f : int -> bool = \\x : int . x in f", "C002", "\\x : int . x");
+  expect_error("let f : int -> bool = \\x : int . x in f", "C002", "x");
   expect_error("-true", "C002", "true");
   expect_error("true + 1", "C002", "true");
   expect_error("1 * false", "C002", "false");
@@ -103,6 +114,26 @@ TEST(SemanticErrors, LocatedDiagnostics) {
   expect_error("(\\x : int . x) = (\\x : int . x)", "C004", "(\\x : int . x)");
   expect_error("if 1 then 2 else 3", "C002", "1");
   expect_error("if true then 2 else false", "C002", "false");
+}
+
+TEST(SemanticErrors, ExpectedTypesReachNestedExpressions) {
+  expect_error("let x : int = if 1 then 2 else 3 in x", "C002", "1");
+  expect_error("let x : int = if true then false else 1 in x", "C002", "false");
+  expect_error("let x : int = if true then 1 else false in x", "C002", "false");
+  expect_error("let x : int = let y = 1 in (false) in x", "C002", "false");
+  expect_error("let f : int -> int = \\x : bool . 1 in f", "C002", "bool");
+  expect_error("let f : int -> bool = \\x : int . (x) in f", "C002", "x");
+  expect_error("let f : (int -> int) -> int = \\f : (bool -> int) . 1 in f", "C002", "(bool -> int)");
+  expect_error("let f : int -> int = if true then (\\x : bool . 1) else (\\x : int . x) in f", "C002", "bool");
+}
+
+TEST(SemanticErrors, FunctionTypesUseSharedFormatting) {
+  try {
+    (void)analyze("let f : int = \\g : int -> int . g in f");
+    FAIL() << "expected semantic error";
+  } catch (const sema_err& error) {
+    EXPECT_EQ(error.diag.message, "type mismatch: expected int, found (int -> int) -> int -> int");
+  }
 }
 
 TEST(SemanticErrors, MultilineDiagnosticCanBeRendered) {
