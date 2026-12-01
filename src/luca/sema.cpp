@@ -1,7 +1,6 @@
 #include "sema.hpp"
 
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -11,6 +10,8 @@ namespace sema {
 type_arena::type_arena() : types_{type_int{}, type_bool{}} {}
 
 type_id type_arena::arrow(type_id from, type_id to) {
+  (void)get(from);
+  (void)get(to);
   auto key = std::pair{from.index, to.index};
   if (auto it = arrows_.find(key); it != arrows_.end()) return it->second;
   type_id id{types_.size()};
@@ -18,21 +19,15 @@ type_id type_arena::arrow(type_id from, type_id to) {
   arrows_.emplace(key, id);
   return id;
 }
-
-class type_arena_access {
- public:
-  static type_id integer(const type_arena& a) { return a.integer(); }
-  static type_id boolean(const type_arena& a) { return a.boolean(); }
-  static type_id arrow(type_arena& a, type_id from, type_id to) { return a.arrow(from, to); }
-};
 }  // namespace sema
 
 namespace {
 class analyzer {
  public:
-  digest_result run(const ast::term& t) {
-    auto id = synthesize(t);
-    return {std::move(types_), id, {}};
+  program run(const ast::term& t) && {
+    auto expr = synthesize(t);
+    auto type = nodes_.get(expr).type;
+    return {std::move(types_), type, {std::move(nodes_), expr}};
   }
 
  private:
@@ -42,12 +37,12 @@ class analyzer {
 
   sema::type_id convert(const ast::type& ty) {
     return std::visit(overloaded{
-                          [this](ast::type_int) { return sema::type_arena_access::integer(types_); },
-                          [this](ast::type_bool) { return sema::type_arena_access::boolean(types_); },
+                          [this](ast::type_int) { return types_.integer(); },
+                          [this](ast::type_bool) { return types_.boolean(); },
                           [this](ast::type_arrow a) {
                             auto from = convert(*a.from);
                             auto to = convert(*a.to);
-                            return sema::type_arena_access::arrow(types_, from, to);
+                            return types_.arrow(from, to);
                           },
                           [this](ast::type_paren p) { return convert(*p.inner); },
                       },
@@ -63,83 +58,119 @@ class analyzer {
                       types_.get(id));
   }
 
-  void check(const ast::term& t, sema::type_id expected) {
-    auto actual = synthesize(t);
+  ir::term_id check(const ast::term& t, sema::type_id expected) {
+    auto expr = synthesize(t);
+    auto actual = nodes_.get(expr).type;
     if (actual != expected)
       fail(t.loc, "C002", "type mismatch: expected " + describe(expected) + ", found " + describe(actual));
+    return expr;
   }
 
-  sema::type_id synthesize(const ast::term& t) {
-    return std::visit(overloaded{
-                          [this, &t](const ast::var& v) {
-                            for (auto it = bindings_.rbegin(); it != bindings_.rend(); ++it)
-                              if (it->first == v.name) return it->second;
-                            fail(t.loc, "C001", "unbound name '" + std::string{v.name} + "'");
-                          },
-                          [this](const ast::abst& a) {
-                            auto param = convert(a.param_type);
-                            bindings_.emplace_back(a.name, param);
-                            auto body = synthesize(*a.body);
-                            bindings_.pop_back();
-                            return sema::type_arena_access::arrow(types_, param, body);
-                          },
-                          [this](const ast::appl& a) {
-                            auto func = synthesize(*a.func);
-                            auto* arrow = std::get_if<sema::type_arrow>(&types_.get(func));
-                            if (!arrow) fail(a.func->loc, "C003", "cannot apply a value of type " + describe(func));
-                            auto sig = *arrow;
-                            check(*a.arg, sig.from);
-                            return sig.to;
-                          },
-                          [this](const ast::let_expr& let) {
-                            sema::type_id bound;
-                            if (let.annotation) {
-                              bound = convert(*let.annotation);
-                              check(*let.bound, bound);
-                            } else {
-                              bound = synthesize(*let.bound);
-                            }
-                            bindings_.emplace_back(let.name, bound);
-                            auto body = synthesize(*let.body);
-                            bindings_.pop_back();
-                            return body;
-                          },
-                          [this](const ast::unary& u) {
-                            auto int_ty = sema::type_arena_access::integer(types_);
-                            check(*u.operand, int_ty);
-                            return int_ty;
-                          },
-                          [this](const ast::paren& p) { return synthesize(*p.inner); },
-                          [this](const ast::binop& b) {
-                            if (std::holds_alternative<tk::op_eq>(b.op) || std::holds_alternative<tk::op_ne>(b.op)) {
-                              auto left = synthesize(*b.left);
-                              if (std::holds_alternative<sema::type_arrow>(types_.get(left)))
-                                fail(b.left->loc, "C004", "function values cannot be compared for equality");
-                              check(*b.right, left);
-                              return sema::type_arena_access::boolean(types_);
-                            }
-                            auto int_ty = sema::type_arena_access::integer(types_);
-                            check(*b.left, int_ty);
-                            check(*b.right, int_ty);
-                            if (std::holds_alternative<tk::op_gt>(b.op) || std::holds_alternative<tk::op_lt>(b.op))
-                              return sema::type_arena_access::boolean(types_);
-                            return int_ty;
-                          },
-                          [this](const ast::ifexpr& c) {
-                            check(*c.cond, sema::type_arena_access::boolean(types_));
-                            auto then_ty = synthesize(*c.then);
-                            check(*c.els, then_ty);
-                            return then_ty;
-                          },
-                          [this](ast::li_int) { return sema::type_arena_access::integer(types_); },
-                          [this](ast::li_bool) { return sema::type_arena_access::boolean(types_); },
-                      },
-                      t);
+  template <class T>
+  ir::term_id make(const ast::term& t, sema::type_id type, T value) {
+    return nodes_.add(ir::term{type, t.loc, std::move(value)});
+  }
+
+  ir::term_id synthesize(const ast::term& t) {
+    return std::visit(
+        overloaded{
+            [this, &t](const ast::var& v) {
+              for (auto it = bindings_.rbegin(); it != bindings_.rend(); ++it) {
+                const auto& binding = nodes_.get(*it);
+                if (binding.name == v.name) return make(t, binding.type, ir::var{*it});
+              }
+              fail(t.loc, "C001", "unbound name '" + std::string{v.name} + "'");
+            },
+            [this, &t](const ast::abst& a) {
+              auto param_type = convert(a.param_type);
+              auto param = nodes_.add(ir::binding{std::string{a.name}, param_type, std::nullopt});
+              bindings_.push_back(param);
+              auto body = synthesize(*a.body);
+              bindings_.pop_back();
+              auto type = types_.arrow(param_type, nodes_.get(body).type);
+              return make(t, type, ir::abst{param, body});
+            },
+            [this, &t](const ast::appl& a) {
+              auto func = synthesize(*a.func);
+              auto func_type = nodes_.get(func).type;
+              auto* arrow = std::get_if<sema::type_arrow>(&types_.get(func_type));
+              if (!arrow) fail(a.func->loc, "C003", "cannot apply a value of type " + describe(func_type));
+              auto sig = *arrow;
+              auto arg = check(*a.arg, sig.from);
+              return make(t, sig.to, ir::appl{func, arg});
+            },
+            [this, &t](const ast::let_expr& let) {
+              ir::term_id value;
+              if (let.annotation)
+                value = check(*let.bound, convert(*let.annotation));
+              else
+                value = synthesize(*let.bound);
+              auto bound = nodes_.add(ir::binding{std::string{let.name}, nodes_.get(value).type, std::nullopt});
+              bindings_.push_back(bound);
+              auto body = synthesize(*let.body);
+              bindings_.pop_back();
+              return make(t, nodes_.get(body).type, ir::let_expr{bound, value, body});
+            },
+            [this, &t](const ast::unary& u) {
+              auto operand = check(*u.operand, types_.integer());
+              return make(t, types_.integer(), ir::unary{ir::unary_op::negate, operand});
+            },
+            [this](const ast::paren& p) { return synthesize(*p.inner); },
+            [this, &t](const ast::binop& b) {
+              const bool eq = std::holds_alternative<tk::op_eq>(b.op);
+              const bool ne = std::holds_alternative<tk::op_ne>(b.op);
+              ir::term_id left;
+              ir::term_id right;
+              if (eq || ne) {
+                left = synthesize(*b.left);
+                auto left_type = nodes_.get(left).type;
+                if (std::holds_alternative<sema::type_arrow>(types_.get(left_type)))
+                  fail(b.left->loc, "C004", "function values cannot be compared for equality");
+                right = check(*b.right, left_type);
+              } else {
+                left = check(*b.left, types_.integer());
+                right = check(*b.right, types_.integer());
+              }
+              ir::binary_op op;
+              if (eq)
+                op = ir::binary_op::equal;
+              else if (ne)
+                op = ir::binary_op::not_equal;
+              else if (std::holds_alternative<tk::op_plus>(b.op))
+                op = ir::binary_op::add;
+              else if (std::holds_alternative<tk::op_minus>(b.op))
+                op = ir::binary_op::subtract;
+              else if (std::holds_alternative<tk::op_mul>(b.op))
+                op = ir::binary_op::multiply;
+              else if (std::holds_alternative<tk::op_div>(b.op))
+                op = ir::binary_op::divide;
+              else if (std::holds_alternative<tk::op_gt>(b.op))
+                op = ir::binary_op::greater;
+              else if (std::holds_alternative<tk::op_lt>(b.op))
+                op = ir::binary_op::less;
+              else
+                throw std::logic_error{"invalid binary operator"};
+              auto type = (eq || ne || op == ir::binary_op::greater || op == ir::binary_op::less) ? types_.boolean()
+                                                                                                  : types_.integer();
+              return make(t, type, ir::binop{op, left, right});
+            },
+            [this, &t](const ast::ifexpr& c) {
+              auto cond = check(*c.cond, types_.boolean());
+              auto then_expr = synthesize(*c.then);
+              auto type = nodes_.get(then_expr).type;
+              auto else_expr = check(*c.els, type);
+              return make(t, type, ir::ifexpr{cond, then_expr, else_expr});
+            },
+            [this, &t](ast::li_int i) { return make(t, types_.integer(), ir::li_int{i.value}); },
+            [this, &t](ast::li_bool b) { return make(t, types_.boolean(), ir::li_bool{b.value}); },
+        },
+        t);
   }
 
   sema::type_arena types_;
-  std::vector<std::pair<std::string_view, sema::type_id>> bindings_;
+  ir::arena nodes_;
+  std::vector<ir::binding_id> bindings_;
 };
 }  // namespace
 
-digest_result digest(const ast::term& t) { return analyzer{}.run(t); }
+program compile(const ast::term& t) { return analyzer{}.run(t); }

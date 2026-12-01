@@ -12,11 +12,14 @@ add_custom_command(
 )
 
 add_library(luca STATIC
-  astdump.cpp
-  astdump.hpp
+  dump.cpp
+  dump.hpp
   diag.cpp
   codegen.cpp
   codegen.hpp
+  ir.cpp
+  ir.hpp
+  type.hpp
   lexer.cpp
   parser.cpp
   sema.cpp

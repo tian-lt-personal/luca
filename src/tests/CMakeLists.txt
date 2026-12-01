@@ -3,8 +3,9 @@ find_package(GTest CONFIG REQUIRED)
 add_executable(luca_tests
   lexer_tests.cpp
   parser_tests.cpp
-  astdump_tests.cpp
+  dump_tests.cpp
   diag_tests.cpp
+  ir_tests.cpp
   sema_tests.cpp
 )
 

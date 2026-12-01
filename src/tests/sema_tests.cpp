@@ -9,9 +9,9 @@
 namespace tests {
 namespace {
 
-digest_result analyze(std::string source) {
+program analyze(std::string source) {
   auto parsed = parse(source);
-  return digest(parsed.first);
+  return compile(parsed.first);
 }
 
 void expect_error(std::string source, std::string_view code, std::string_view location) {
