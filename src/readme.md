@@ -40,9 +40,13 @@ square 7
 
 ## Semantic analysis API
 
-Include `sema.hpp` and call `digest(term)` while the AST context is alive. The returned `digest_result` owns a `sema::type_arena` named `types`, the expression's `sema::type_id`, and an empty `ir::root` placeholder. Use `result.types.get(id)` to inspect the read-only `sema::type` variant (`sema::type_int`, `sema::type_bool`, or `sema::type_arrow` with `from` and `to` IDs). Structurally equal types share an ID within that arena; type parentheses do not affect identity. IDs are meaningful only within their owning arena. The result and its IDs remain usable after the AST is destroyed and after the result is moved. References returned by `get` are tied to the arena's lifetime.
+Include `sema.hpp` and call `compile(term)` while the AST context is alive. The returned `program` owns a `sema::type_arena` named `types`, the expression's `sema::type_id`, and an `ir::root` containing the typed expression tree and its arena. Use `result.types.get(id)` to inspect the read-only `sema::type` variant (`sema::type_int`, `sema::type_bool`, or `sema::type_arrow` with `from` and `to` IDs). Structurally equal types share an ID within that arena; type parentheses do not affect identity. IDs are meaningful only within their owning arena. The result and its IDs remain usable after the AST is destroyed and after the result is moved. References returned by `get` can be invalidated by additions to the corresponding arena.
 
-`digest` throws `sema_err` on the first semantic error; its `diag` can be passed to `render` with the original source. The CLI currently parses but does not invoke semantic analysis.
+`ir::group_currying` groups consecutive lambdas and applications into `abst_chain` and `appl_chain` nodes, preserving the original curried behavior and type. Partial applications remain valid, and applications still occur one argument at a time; grouping alone does not authorize a single C++ call. A backend can choose an uncurried representation when it can preserve that behavior, including any intermediate computation. `ir::free_bindings` finds lexical captures, including through grouped nodes and regions. Both functions operate on expression occurrences, so sharing an expression ID does not imply shared evaluation.
+
+Include `dump.hpp` to print an AST with `dump(term)` or typed IR with `dump(result.root, result.types)`.
+
+`compile` throws `sema_err` on the first semantic error; its `diag` can be passed to `render` with the original source. The CLI runs semantic analysis for `--ir-dump` and reports semantic errors.
 
 ## Diagnostics
 
