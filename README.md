@@ -1,0 +1,73 @@
+# LUCA
+
+LUCA is a proposed domain-specific language for writing software specifications,
+programs, and proofs. Its goal is to let people express what software must do
+in types and theorems, and let humans or AI agents implement programs and proofs
+that satisfy those specifications. LUCA uses Rocq for verification and emits
+modern C++ itself from its own core intermediate representation (IR).
+
+This branch is a new design, not a working implementation. The language syntax,
+Rocq integration, C++ interface, and compiler are still to be defined.
+
+## Direction
+
+LUCA is intended to be a dependently typed language inspired by the Calculus
+of Inductive Constructions (CIC). It should support inductive and indexed
+data types, including GADT-like types, as well as propositions, theorems, and
+proofs. Types and theorems should express both the shape of data and the
+behavior required of programs. Proofs should be checked by Rocq's kernel;
+automation may help construct them, but should not replace checking them.
+
+The intended workflow is:
+
+1. A person defines data types, functions to implement, and properties they
+   must satisfy.
+2. A person or an AI agent supplies implementations and proofs.
+3. LUCA lowers the program to its core IR and translates the relevant
+   definitions and proof obligations into Rocq for verification.
+4. LUCA's own backend emits C++ directly from the core IR, with proof erasure
+   where it is sound to do so. Rocq is not responsible for code generation or
+   C++ extraction.
+
+For example, a specification might require a sorting function to return a
+sorted sequence containing exactly the input elements. A proof must connect
+those properties to the actual implementation, not merely assert them. The
+concrete language syntax and the translation to Rocq remain design work.
+
+## C++ and the verification boundary
+
+LUCA should provide explicit C++-backed language holes for operations that
+need native facilities or greater runtime efficiency. Their interface should
+state the types, preconditions, postconditions, and effects on which LUCA code
+may rely. Such code is outside Rocq's ordinary proof checking unless its
+behavior is separately modeled and verified. An unchecked contract is an
+assumption, not a proved fact; it should be visible in the verification
+result and in the trusted boundary of any theorem that depends on it.
+
+The relationship between the core IR translated for verification and the C++
+emitted from it is also a critical part of the design. Rocq checking proofs
+alone does not establish that either translation, the LUCA compiler and its
+runtime, foreign C++ code, or the C++ toolchain preserves the intended
+semantics. Integer representation and overflow, memory safety, exceptions,
+termination, and effects all need explicit semantics at this boundary.
+Efficiency is a goal to measure, not a property assumed from using C++.
+
+The long-term goal is to rule out specified classes of runtime errors and
+functional bugs through types and proofs. A guarantee applies only to the
+properties actually specified and proved, under the assumptions and trusted
+components involved. Proofs cannot by themselves establish that a
+specification captures every human intention or that unchecked native code and
+the execution environment behave as modeled.
+
+## Initial milestones
+
+- Define a small core language and IR and their mapping to Rocq, including
+  inductive types, functions, propositions, and proofs.
+- Check an end-to-end example in which a program and a nontrivial theorem
+  about that same program are accepted by Rocq.
+- Design executable semantics and LUCA's own IR-to-C++ backend, including
+  proof erasure and a precise account of what must be trusted or verified for
+  code generation.
+- Define the native C++ boundary and make its assumptions explicit.
+- Extend the language and automation based on examples, verification needs,
+  and measured runtime performance.
