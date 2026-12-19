@@ -1,0 +1,9 @@
+(executable
+ (name pipeline)
+ (modules pipeline)
+ (libraries unix))
+
+(executable
+ (name kernel_probe)
+ (modules kernel_probe)
+ (libraries rocq-runtime.kernel))

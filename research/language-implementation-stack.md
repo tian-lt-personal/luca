@@ -2,6 +2,13 @@
 
 Research date: 2026-12-19
 
+> Update, 2026-12-20: The [C# first-stage investigation](dotnet-csharp-first-stage.md)
+> recommends .NET/C# for the initial prototype and reports a small integration
+> experiment. The C++ recommendation below is the earlier assessment; C++
+> remains LUCA's intended output language.
+> A later [OCaml investigation](ocaml-rocq-first-stage.md) evaluates a
+> functional-language host; the earlier exclusion below is historical.
+
 ## Recommendation
 
 Implement the LUCA compiler in C++23, with a small custom dependently typed
@@ -14,9 +21,9 @@ ideas and infrastructure from the `main` branch. That branch's simply typed IR
 is a useful reference, but it is not yet a dependent core suitable for LUCA's
 proposed CIC-like language. The v3 branch is a new design.
 
-Rocq itself is implemented in OCaml, but LUCA's compiler need not be. The
-recommendation excludes functional languages as implementation languages for
-LUCA; Rocq remains an external dependency as required by the project.
+Rocq itself is implemented in OCaml, but LUCA's compiler need not be. This
+earlier recommendation excluded functional languages as implementation
+languages for LUCA; the later investigation evaluates OCaml explicitly.
 
 ## Proposed stack
 
@@ -45,7 +52,8 @@ reuse of the existing C++ work and direct access to C++ tooling. Rust would not
 by itself establish the correctness of LUCA's translations or generated code.
 
 **C#** is viable for rapid development of compiler tooling, but offers less
-direct reuse of the project's existing C++ infrastructure. Neither C# nor C++
+direct reuse of the project's existing C++ infrastructure. See the follow-up
+investigation for the revised first-stage recommendation. Neither C# nor C++
 nor Rust changes the logical guarantees of the resulting LUCA programs by
 virtue of the implementation language alone.
 

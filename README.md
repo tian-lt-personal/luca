@@ -8,6 +8,9 @@ modern C++ itself from its own core intermediate representation (IR).
 
 This branch is a new design, not a working implementation. The language syntax,
 Rocq integration, C++ interface, and compiler are still to be defined.
+The first-stage research evaluates [C#](research/dotnet-csharp-first-stage.md)
+and [OCaml](research/ocaml-rocq-first-stage.md) compiler hosts and includes
+small integration experiments.
 
 ## Direction
 
