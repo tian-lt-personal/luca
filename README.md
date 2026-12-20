@@ -79,3 +79,24 @@ the execution environment behave as modeled.
 
 A Linux x86-64 re2c executable and CMake integration are available under
 [`tools/re2c`](tools/re2c/README.md).
+
+The C++ core skeleton requires CMake 3.20 or later, a C++23 compiler, and
+vcpkg. The development script requires CMake 3.21 or later. With vcpkg at
+`~/r/vcpkg`, configure, build, and run its tests with:
+
+```sh
+export VCPKG_ROOT="$HOME/r/vcpkg"
+cd src
+./dev.sh test
+```
+
+Use `./dev.sh build` to configure and build without running tests. The `test`
+command also configures and builds before running tests. Use `./dev.sh format`
+to format C and C++ files under `src` with the bundled
+[clang-format](tools/clang-format/README.md). It excludes build output and
+re2c `.re` files, whose grammar clang-format can change.
+
+vcpkg may download packages and build tools during configuration.
+The lexer currently recognizes only placeholder identifiers and whitespace;
+it does not define LUCA's eventual syntax. Set `BUILD_TESTING=OFF` at
+configuration time to build the core without the GoogleTest dependency.

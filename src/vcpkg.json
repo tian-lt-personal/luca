@@ -1,0 +1,11 @@
+{
+  "name": "luca",
+  "version": "0.1.0",
+  "builtin-baseline": "9818f30a97c7d9a6e00fc86708cd065773d16ec8",
+  "features": {
+    "tests": {
+      "description": "Build LUCA's unit tests",
+      "dependencies": ["gtest"]
+    }
+  }
+}

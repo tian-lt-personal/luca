@@ -1,0 +1,7 @@
+find_package(GTest CONFIG REQUIRED)
+
+add_executable(luca_tests lexer_tests.cpp)
+target_link_libraries(luca_tests PRIVATE luca GTest::gtest_main)
+
+include(GoogleTest)
+gtest_discover_tests(luca_tests)

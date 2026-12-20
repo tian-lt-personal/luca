@@ -1,0 +1,65 @@
+BasedOnStyle: Google
+ColumnLimit: 120
+IncludeBlocks: Regroup
+IncludeCategories:
+  # Negative priorities keep these groups before the automatically detected main header.
+  # C++ standard headers, including C compatibility headers.
+  - Regex: '^<(algorithm|any|array|atomic|barrier|bit|bitset|charconv|chrono|codecvt)>$'
+    Priority: -4
+  - Regex: '^<(compare|complex|concepts|condition_variable|contracts|coroutine|debugging|deque)>$'
+    Priority: -4
+  - Regex: '^<(exception|execution|expected|filesystem|flat_map|flat_set|format|forward_list|fstream|functional|future)>$'
+    Priority: -4
+  - Regex: '^<(generator|hazard_pointer|initializer_list|iomanip|ios|iosfwd|iostream|istream|iterator)>$'
+    Priority: -4
+  - Regex: '^<(latch|limits|linalg|list|locale|map|mdspan|memory|memory_resource|mutex)>$'
+    Priority: -4
+  - Regex: '^<(new|numbers|numeric|optional|ostream|print|queue|random|ranges|ratio|rcu|regex)>$'
+    Priority: -4
+  - Regex: '^<(scoped_allocator|semaphore|set|shared_mutex|simd|source_location|span|spanstream)>$'
+    Priority: -4
+  - Regex: '^<(sstream|stack|stacktrace|stdexcept|stdfloat|stop_token|streambuf|string|string_view|strstream)>$'
+    Priority: -4
+  - Regex: '^<(syncstream|system_error|text_encoding|thread|tuple|typeindex|typeinfo|type_traits)>$'
+    Priority: -4
+  - Regex: '^<(unordered_map|unordered_set|utility|valarray|variant|vector|version)>$'
+    Priority: -4
+  - Regex: '^<c(assert|complex|ctype|errno|fenv|float|inttypes|iso646|limits|locale|math)>$'
+    Priority: -4
+  - Regex: '^<c(setjmp|signal|stdarg|stddef|stdint|stdio|stdlib|string|tgmath|time|uchar|wchar|wctype)>$'
+    Priority: -4
+  - Regex: '^<(assert|complex|ctype|errno|fenv|float|inttypes|iso646|limits|locale|math)\.h>$'
+    Priority: -4
+  - Regex: '^<(setjmp|signal|stdalign|stdarg|stdatomic|stdbool|stddef|stdint|stdio|stdlib|string)\.h>$'
+    Priority: -4
+  - Regex: '^<(stdnoreturn|tgmath|time|uchar|wchar|wctype)\.h>$'
+    Priority: -4
+
+  # Platform header prefixes and common POSIX and Windows headers.
+  - Regex: '^<(arpa|asm|asm-generic|bits|drm|linux|mach|net|netinet|netlink|netpacket|objc|sys|winrt)/'
+    Priority: -3
+  - Regex: '^<(CoreFoundation|CoreGraphics|CoreServices|Foundation|IOKit|Security|dispatch)/'
+    Priority: -3
+  - Regex: '^<(dirent|dlfcn|endian|fcntl|fnmatch|ftw|getopt|glob|grp|ifaddrs|mntent|netdb)\.h>$'
+    Priority: -3
+  - Regex: '^<(poll|pthread|pwd|sched|search|semaphore|spawn|strings|syscall|syslog|termios|unistd|utime|wordexp)\.h>$'
+    Priority: -3
+  - Regex: '^<(bcrypt|combaseapi|direct|errhandlingapi|fileapi|guiddef|handleapi|io|iphlpapi|libloaderapi)\.h>$'
+    Priority: -3
+    CaseSensitive: false
+  - Regex: '^<(mmsystem|ntstatus|objbase|process|processthreadsapi|rpc|shellapi|shlobj|synchapi)\.h>$'
+    Priority: -3
+    CaseSensitive: false
+  - Regex: '^<(windef|windows|windowsx|winbase|wincrypt|winerror|winnt|winreg|winternl|winuser|winsock2|ws2tcpip|wtypes)\.h>$'
+    Priority: -3
+    CaseSensitive: false
+
+  # GoogleTest and GoogleMock, then other external and project headers.
+  - Regex: '^["<](gtest|gmock)/'
+    Priority: -2
+  - Regex: '^["<]luca/'
+    Priority: 0
+  - Regex: '^<'
+    Priority: -1
+  - Regex: '.*'
+    Priority: 0

@@ -1,0 +1,18 @@
+set(lexer_source "${CMAKE_CURRENT_BINARY_DIR}/lexer.cpp")
+set(lexer_depfile "${CMAKE_CURRENT_BINARY_DIR}/lexer.d")
+
+add_custom_command(
+  OUTPUT "${lexer_source}"
+  COMMAND "$<TARGET_FILE:luca::re2c>"
+          -W -Werror --no-generation-date
+          --depfile "${lexer_depfile}"
+          -o "${lexer_source}" "${CMAKE_CURRENT_SOURCE_DIR}/lexer.re"
+  DEPENDS luca::re2c "${CMAKE_CURRENT_SOURCE_DIR}/lexer.re"
+  DEPFILE "${lexer_depfile}"
+  COMMENT "Generating lexer.cpp with re2c"
+  VERBATIM
+)
+
+add_library(luca STATIC lexer.hpp "${lexer_source}")
+target_compile_features(luca PUBLIC cxx_std_23)
+target_include_directories(luca PUBLIC "${PROJECT_SOURCE_DIR}")
