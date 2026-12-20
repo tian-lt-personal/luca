@@ -1,0 +1,384 @@
+inductive Bool : Type { BFalse : Bool; BTrue : Bool; }
+inductive Maybe(A: Type) : Type {
+  Absent : Maybe(A);
+  Present(value: A) : Maybe(A);
+}
+inductive AppId : Type { Notes : AppId; Sketch : AppId; }
+inductive Price : Type { Free : Price; Paid : Price; }
+inductive Rating : Type {
+  Unrated : Rating; One : Rating; Two : Rating; Three : Rating;
+  Four : Rating; Five : Rating;
+}
+inductive AppInfo : Type {
+  MakeAppInfo(id: AppId, price: Price, rating: Rating) : AppInfo;
+}
+inductive Progress : Type { P0 : Progress; P25 : Progress; P50 : Progress; P75 : Progress; P100 : Progress; }
+inductive Phase : Type {
+  Ready : Phase; Downloading(progress: Progress) : Phase; Installed : Phase; Failed : Phase;
+}
+inductive Event : Type {
+  PrimaryPressed : Event; Progressed : Event; DownloadSucceeded : Event;
+  DownloadFailed : Event; Uninstalled : Event;
+}
+inductive Button : Type {
+  InstallButton : Button; WorkingButton : Button; OpenButton : Button; RetryButton : Button;
+}
+inductive Command : Type { NoCommand : Command; DownloadCommand : Command; LaunchCommand : Command; }
+inductive OpenPermission : (state: Phase) -> Prop { CanOpenInstalled : OpenPermission(Installed); }
+inductive Truth : Prop { Trivial : Truth; }
+inductive Void : Prop {}
+inductive Model : Type { MakeModel(info: AppInfo, state: Phase) : Model; }
+inductive Step : Type { MakeStep(next: Phase, command: Command) : Step; }
+inductive Outcome : Type { MakeOutcome(model: Model, command: Command) : Outcome; }
+inductive View : Type {
+  MakeView(info: AppInfo, button: Button, progress: Maybe(Progress), show_error: Bool) : View;
+}
+
+fn authorized_launch(state: Phase, permission: OpenPermission(state)) -> Command = LaunchCommand;
+
+fn step_phase(step: Step) -> Phase =
+  match step return Phase { MakeStep(next, command) => next; };
+fn step_command(step: Step) -> Command =
+  match step return Command { MakeStep(next, command) => command; };
+fn model_info(model: Model) -> AppInfo =
+  match model return AppInfo { MakeModel(info, state) => info; };
+fn outcome_model(outcome: Outcome) -> Model =
+  match outcome return Model { MakeOutcome(model, command) => model; };
+fn view_button(view: View) -> Button =
+  match view return Button { MakeView(info, button, progress, show_error) => button; };
+fn is_launch(command: Command) -> Bool =
+  match command return Bool {
+    NoCommand => BFalse; DownloadCommand => BFalse; LaunchCommand => BTrue;
+  };
+fn is_open(button: Button) -> Bool =
+  match button return Bool {
+    InstallButton => BFalse; WorkingButton => BFalse; OpenButton => BTrue; RetryButton => BFalse;
+  };
+fn is_installed(state: Phase) -> Bool =
+  match state return Bool {
+    Ready => BFalse; Downloading(stage) => BFalse; Installed => BTrue; Failed => BFalse;
+  };
+fn expected_launch(state: Phase, event: Event) -> Bool =
+  match event return Bool {
+    PrimaryPressed => is_installed(state); Progressed => BFalse; DownloadSucceeded => BFalse;
+    DownloadFailed => BFalse; Uninstalled => BFalse;
+  };
+fn next_progress(stage: Progress) -> Progress =
+  match stage return Progress {
+    P0 => P25; P25 => P50; P50 => P75; P75 => P100; P100 => P100;
+  };
+fn permitted_is_installed(state: Phase) -> Prop =
+  match state return Prop {
+    Ready => Void; Downloading(stage) => Void; Installed => Truth; Failed => Void;
+  };
+
+fn decide(state: Phase, event: Event) -> Step =
+  match state return Step {
+    Ready =>
+      match event return Step {
+        PrimaryPressed =>
+          MakeStep(Downloading(P0), DownloadCommand);
+        Progressed =>
+          MakeStep(Ready, NoCommand);
+        DownloadSucceeded =>
+          MakeStep(Ready, NoCommand);
+        DownloadFailed =>
+          MakeStep(Ready, NoCommand);
+        Uninstalled =>
+          MakeStep(Ready, NoCommand);
+      };
+    Downloading(stage) =>
+      match stage return Step {
+        P0 =>
+          match event return Step {
+            PrimaryPressed =>
+              MakeStep(Downloading(P0), NoCommand);
+            Progressed =>
+              MakeStep(Downloading(P25), NoCommand);
+            DownloadSucceeded =>
+              MakeStep(Installed, NoCommand);
+            DownloadFailed =>
+              MakeStep(Failed, NoCommand);
+            Uninstalled =>
+              MakeStep(Downloading(P0), NoCommand);
+          };
+        P25 =>
+          match event return Step {
+            PrimaryPressed =>
+              MakeStep(Downloading(P25), NoCommand);
+            Progressed =>
+              MakeStep(Downloading(P50), NoCommand);
+            DownloadSucceeded =>
+              MakeStep(Installed, NoCommand);
+            DownloadFailed =>
+              MakeStep(Failed, NoCommand);
+            Uninstalled =>
+              MakeStep(Downloading(P25), NoCommand);
+          };
+        P50 =>
+          match event return Step {
+            PrimaryPressed =>
+              MakeStep(Downloading(P50), NoCommand);
+            Progressed =>
+              MakeStep(Downloading(P75), NoCommand);
+            DownloadSucceeded =>
+              MakeStep(Installed, NoCommand);
+            DownloadFailed =>
+              MakeStep(Failed, NoCommand);
+            Uninstalled =>
+              MakeStep(Downloading(P50), NoCommand);
+          };
+        P75 =>
+          match event return Step {
+            PrimaryPressed =>
+              MakeStep(Downloading(P75), NoCommand);
+            Progressed =>
+              MakeStep(Downloading(P100), NoCommand);
+            DownloadSucceeded =>
+              MakeStep(Installed, NoCommand);
+            DownloadFailed =>
+              MakeStep(Failed, NoCommand);
+            Uninstalled =>
+              MakeStep(Downloading(P75), NoCommand);
+          };
+        P100 =>
+          match event return Step {
+            PrimaryPressed =>
+              MakeStep(Downloading(P100), NoCommand);
+            Progressed =>
+              MakeStep(Downloading(P100), NoCommand);
+            DownloadSucceeded =>
+              MakeStep(Installed, NoCommand);
+            DownloadFailed =>
+              MakeStep(Failed, NoCommand);
+            Uninstalled =>
+              MakeStep(Downloading(P100), NoCommand);
+          };
+      };
+    Installed =>
+      match event return Step {
+        PrimaryPressed =>
+          MakeStep(Installed, authorized_launch(Installed, CanOpenInstalled));
+        Progressed =>
+          MakeStep(Installed, NoCommand);
+        DownloadSucceeded =>
+          MakeStep(Installed, NoCommand);
+        DownloadFailed =>
+          MakeStep(Installed, NoCommand);
+        Uninstalled =>
+          MakeStep(Ready, NoCommand);
+      };
+    Failed =>
+      match event return Step {
+        PrimaryPressed =>
+          MakeStep(Downloading(P0), DownloadCommand);
+        Progressed =>
+          MakeStep(Failed, NoCommand);
+        DownloadSucceeded =>
+          MakeStep(Failed, NoCommand);
+        DownloadFailed =>
+          MakeStep(Failed, NoCommand);
+        Uninstalled =>
+          MakeStep(Failed, NoCommand);
+      };
+  };
+
+fn present(model: Model) -> View =
+  match model return View {
+    MakeModel(info, state) =>
+      match state return View {
+        Ready =>
+          MakeView(info, InstallButton, Absent(Progress), BFalse);
+        Downloading(stage) =>
+          match stage return View {
+            P0 =>
+              MakeView(info, WorkingButton, Present(Progress, P0), BFalse);
+            P25 =>
+              MakeView(info, WorkingButton, Present(Progress, P25), BFalse);
+            P50 =>
+              MakeView(info, WorkingButton, Present(Progress, P50), BFalse);
+            P75 =>
+              MakeView(info, WorkingButton, Present(Progress, P75), BFalse);
+            P100 =>
+              MakeView(info, WorkingButton, Present(Progress, P100), BFalse);
+          };
+        Installed =>
+          MakeView(info, OpenButton, Absent(Progress), BFalse);
+        Failed =>
+          MakeView(info, RetryButton, Absent(Progress), BTrue);
+      };
+  };
+
+fn update(model: Model, event: Event) -> Outcome =
+  match model return Outcome {
+    MakeModel(info, state) =>
+      let step: Step = decide(state, event) in
+        MakeOutcome(MakeModel(info, step_phase(step)), step_command(step));
+  };
+
+theorem launch_policy(state: Phase, event: Event)
+  : Eq(Bool, is_launch(step_command(decide(state, event))), expected_launch(state, event)) =
+  match state as s return Eq(Bool, is_launch(step_command(decide(s, event))), expected_launch(s, event)) {
+    Ready =>
+      match event as e return Eq(Bool, is_launch(step_command(decide(Ready, e))), expected_launch(Ready, e)) {
+        PrimaryPressed =>
+          refl(Bool, BFalse);
+        Progressed =>
+          refl(Bool, BFalse);
+        DownloadSucceeded =>
+          refl(Bool, BFalse);
+        DownloadFailed =>
+          refl(Bool, BFalse);
+        Uninstalled =>
+          refl(Bool, BFalse);
+      };
+    Downloading(stage) =>
+      match stage as q return Eq(Bool, is_launch(step_command(decide(Downloading(q), event))), expected_launch(Downloading(q), event)) {
+        P0 =>
+          match event as e return Eq(Bool, is_launch(step_command(decide(Downloading(P0), e))), expected_launch(Downloading(P0), e)) {
+            PrimaryPressed =>
+              refl(Bool, BFalse);
+            Progressed =>
+              refl(Bool, BFalse);
+            DownloadSucceeded =>
+              refl(Bool, BFalse);
+            DownloadFailed =>
+              refl(Bool, BFalse);
+            Uninstalled =>
+              refl(Bool, BFalse);
+          };
+        P25 =>
+          match event as e return Eq(Bool, is_launch(step_command(decide(Downloading(P25), e))), expected_launch(Downloading(P25), e)) {
+            PrimaryPressed =>
+              refl(Bool, BFalse);
+            Progressed =>
+              refl(Bool, BFalse);
+            DownloadSucceeded =>
+              refl(Bool, BFalse);
+            DownloadFailed =>
+              refl(Bool, BFalse);
+            Uninstalled =>
+              refl(Bool, BFalse);
+          };
+        P50 =>
+          match event as e return Eq(Bool, is_launch(step_command(decide(Downloading(P50), e))), expected_launch(Downloading(P50), e)) {
+            PrimaryPressed =>
+              refl(Bool, BFalse);
+            Progressed =>
+              refl(Bool, BFalse);
+            DownloadSucceeded =>
+              refl(Bool, BFalse);
+            DownloadFailed =>
+              refl(Bool, BFalse);
+            Uninstalled =>
+              refl(Bool, BFalse);
+          };
+        P75 =>
+          match event as e return Eq(Bool, is_launch(step_command(decide(Downloading(P75), e))), expected_launch(Downloading(P75), e)) {
+            PrimaryPressed =>
+              refl(Bool, BFalse);
+            Progressed =>
+              refl(Bool, BFalse);
+            DownloadSucceeded =>
+              refl(Bool, BFalse);
+            DownloadFailed =>
+              refl(Bool, BFalse);
+            Uninstalled =>
+              refl(Bool, BFalse);
+          };
+        P100 =>
+          match event as e return Eq(Bool, is_launch(step_command(decide(Downloading(P100), e))), expected_launch(Downloading(P100), e)) {
+            PrimaryPressed =>
+              refl(Bool, BFalse);
+            Progressed =>
+              refl(Bool, BFalse);
+            DownloadSucceeded =>
+              refl(Bool, BFalse);
+            DownloadFailed =>
+              refl(Bool, BFalse);
+            Uninstalled =>
+              refl(Bool, BFalse);
+          };
+      };
+    Installed =>
+      match event as e return Eq(Bool, is_launch(step_command(decide(Installed, e))), expected_launch(Installed, e)) {
+        PrimaryPressed =>
+          refl(Bool, BTrue);
+        Progressed =>
+          refl(Bool, BFalse);
+        DownloadSucceeded =>
+          refl(Bool, BFalse);
+        DownloadFailed =>
+          refl(Bool, BFalse);
+        Uninstalled =>
+          refl(Bool, BFalse);
+      };
+    Failed =>
+      match event as e return Eq(Bool, is_launch(step_command(decide(Failed, e))), expected_launch(Failed, e)) {
+        PrimaryPressed =>
+          refl(Bool, BFalse);
+        Progressed =>
+          refl(Bool, BFalse);
+        DownloadSucceeded =>
+          refl(Bool, BFalse);
+        DownloadFailed =>
+          refl(Bool, BFalse);
+        Uninstalled =>
+          refl(Bool, BFalse);
+      };
+  };
+
+theorem view_policy(info: AppInfo, state: Phase)
+  : Eq(Bool, is_open(view_button(present(MakeModel(info, state)))), is_installed(state)) =
+  match state as s return Eq(Bool, is_open(view_button(present(MakeModel(info, s)))), is_installed(s)) {
+    Ready =>
+      refl(Bool, BFalse);
+    Downloading(stage) =>
+      match stage as q return Eq(Bool, is_open(view_button(present(MakeModel(info, Downloading(q))))), is_installed(Downloading(q))) {
+        P0 =>
+          refl(Bool, BFalse);
+        P25 =>
+          refl(Bool, BFalse);
+        P50 =>
+          refl(Bool, BFalse);
+        P75 =>
+          refl(Bool, BFalse);
+        P100 =>
+          refl(Bool, BFalse);
+      };
+    Installed =>
+      refl(Bool, BTrue);
+    Failed =>
+      refl(Bool, BFalse);
+  };
+
+theorem progress_advances(stage: Progress)
+  : Eq(Phase, step_phase(decide(Downloading(stage), Progressed)), Downloading(next_progress(stage))) =
+  match stage as q return Eq(Phase, step_phase(decide(Downloading(q), Progressed)), Downloading(next_progress(q))) {
+    P0 =>
+      refl(Phase, Downloading(P25));
+    P25 =>
+      refl(Phase, Downloading(P50));
+    P50 =>
+      refl(Phase, Downloading(P75));
+    P75 =>
+      refl(Phase, Downloading(P100));
+    P100 =>
+      refl(Phase, Downloading(P100));
+  };
+
+theorem no_open_while_downloading(stage: Progress, permission: OpenPermission(Downloading(stage))) : Void =
+  match permission as proof in OpenPermission(s) return permitted_is_installed(s) {
+    CanOpenInstalled => Trivial;
+  };
+
+theorem app_preserved(info: AppInfo, state: Phase, event: Event)
+  : Eq(AppInfo, model_info(outcome_model(update(MakeModel(info, state), event))), info) =
+  refl(AppInfo, info);
+
+test installed_opens = is_launch(step_command(decide(Installed, PrimaryPressed)));
+test installing_does_not_open =
+  match is_open(view_button(present(MakeModel(MakeAppInfo(Notes, Free, Four), Downloading(P25))))) return Bool {
+    BFalse => BTrue;
+    BTrue => BFalse;
+  };

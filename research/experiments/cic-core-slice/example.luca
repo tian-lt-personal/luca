@@ -1,0 +1,61 @@
+inductive Nat : Type {
+  Zero : Nat;
+  Succ(n: Nat) : Nat;
+}
+
+inductive Bool : Type {
+  BFalse : Bool;
+  BTrue : Bool;
+}
+
+inductive Vec(A: Type) : (n: Nat) -> Type {
+  Nil : Vec(A, Zero);
+  Cons(n: Nat, head: A, tail: Vec(A, n)) : Vec(A, Succ(n));
+}
+
+fn negate(b: Bool) -> Bool =
+  match b return Bool {
+    BFalse => BTrue;
+    BTrue => BFalse;
+  };
+
+fn flip(n: Nat, xs: Vec(Bool, n)) -> Vec(Bool, n) decreases xs =
+  match xs as ys in Vec(k) return Vec(Bool, k) {
+    Nil => Nil(Bool);
+    Cons(m, b, tail) => Cons(Bool, m, negate(b), flip(m, tail));
+  };
+
+theorem flip_nil() : Eq(Vec(Bool, Zero), flip(Zero, Nil(Bool)), Nil(Bool)) =
+  refl(Vec(Bool, Zero), Nil(Bool));
+
+theorem flip_cons(n: Nat, b: Bool, tail: Vec(Bool, n))
+    : Eq(Vec(Bool, Succ(n)),
+         flip(Succ(n), Cons(Bool, n, b, tail)),
+         Cons(Bool, n, negate(b), flip(n, tail))) =
+  refl(Vec(Bool, Succ(n)), Cons(Bool, n, negate(b), flip(n, tail)));
+
+theorem flip_twice(n: Nat, xs: Vec(Bool, n))
+    : Eq(Vec(Bool, n), flip(n, flip(n, xs)), xs) decreases xs =
+  match xs as ys in Vec(k)
+      return Eq(Vec(Bool, k), flip(k, flip(k, ys)), ys) {
+    Nil => refl(Vec(Bool, Zero), Nil(Bool));
+    Cons(m, b, tail) =>
+      match b as c return
+          Eq(Vec(Bool, Succ(m)),
+             flip(Succ(m), flip(Succ(m), Cons(Bool, m, c, tail))),
+             Cons(Bool, m, c, tail)) {
+        BFalse => cong(Vec(Bool, m), Vec(Bool, Succ(m)),
+                       fn (v: Vec(Bool, m)) => Cons(Bool, m, BFalse, v),
+                       flip(m, flip(m, tail)), tail, flip_twice(m, tail));
+        BTrue => cong(Vec(Bool, m), Vec(Bool, Succ(m)),
+                      fn (v: Vec(Bool, m)) => Cons(Bool, m, BTrue, v),
+                      flip(m, flip(m, tail)), tail, flip_twice(m, tail));
+      };
+  };
+
+test flip_true =
+  match flip(Succ(Zero), Cons(Bool, Zero, BTrue, Nil(Bool)))
+      as ys in Vec(k) return Bool {
+    Nil => BFalse;
+    Cons(m, b, tail) => negate(b);
+  };

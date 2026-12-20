@@ -10,7 +10,9 @@ This branch is a new design, not a working implementation. The language syntax,
 Rocq integration, C++ interface, and compiler are still to be defined.
 The first-stage research evaluates [C#](research/dotnet-csharp-first-stage.md)
 and [OCaml](research/ocaml-rocq-first-stage.md) compiler hosts and includes
-small integration experiments.
+small integration experiments. A separate
+[language design proposal](research/cic-language-design.md) explores a minimal
+CIC-oriented syntax and its Rocq and C++ correctness boundary.
 
 ## Direction
 
