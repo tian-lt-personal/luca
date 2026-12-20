@@ -74,3 +74,8 @@ the execution environment behave as modeled.
 - Define the native C++ boundary and make its assumptions explicit.
 - Extend the language and automation based on examples, verification needs,
   and measured runtime performance.
+
+## Build tools
+
+A Linux x86-64 re2c executable and CMake integration are available under
+[`tools/re2c`](tools/re2c/README.md).
