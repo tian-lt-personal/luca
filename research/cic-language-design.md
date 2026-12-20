@@ -2,6 +2,13 @@
 
 Research date: 2026-12-20
 
+The current prototype syntax is in [luca.ebnf](../src/luca.ebnf). This older
+proposal and its experiments retain the earlier `fn` spelling and may differ
+from that grammar. Later investigations cover
+[syntax, IR and Rocq checking](cic-syntax-ir-rocq.md) and
+[structural recursion](cic-structural-recursion.md); the current arithmetic
+proposal is described in [CIC arithmetic](cic-arithmetic.md).
+
 This is a proposal, not the language implemented by the current lexer. It
 targets a small, pure, terminating fragment that can express dependent programs
 and explicit proof terms. LUCA owns a shared core, sends a faithful translation
