@@ -1,12 +1,45 @@
 #pragma once
 
 #include <cstddef>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace luca {
 
-enum class token_kind { identifier, invalid, end };
+enum class token_kind {
+  identifier,
+  integer_literal,
+  kw_inductive,
+  kw_function,
+  kw_theorem,
+  kw_test,
+  kw_decreases,
+  kw_let,
+  kw_in,
+  kw_match,
+  kw_as,
+  kw_return,
+  kw_type,
+  kw_prop,
+  left_paren,
+  right_paren,
+  left_brace,
+  right_brace,
+  colon,
+  comma,
+  semicolon,
+  equals,
+  arrow,
+  fat_arrow,
+  plus,
+  minus,
+  star,
+  slash,
+  percent,
+  end,
+};
 
 struct token {
   token_kind kind;
@@ -14,6 +47,16 @@ struct token {
   std::size_t end;
 
   friend bool operator==(const token&, const token&) = default;
+};
+
+class lexer_error : public std::runtime_error {
+ public:
+  lexer_error(std::size_t offset, std::string_view message);
+
+  [[nodiscard]] std::size_t offset() const noexcept { return offset_; }
+
+ private:
+  std::size_t offset_;
 };
 
 class lexer {
@@ -36,7 +79,8 @@ class lexer {
     return *this;
   }
 
-  [[nodiscard]] token next() noexcept;
+  [[nodiscard]] std::string_view source() const noexcept { return source_; }
+  [[nodiscard]] token next();
 
  private:
   std::string source_;

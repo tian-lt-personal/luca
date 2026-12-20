@@ -98,7 +98,6 @@ to format C and C++ files under `src` with the bundled
 [clang-format](tools/clang-format/README.md). It excludes build output and
 re2c `.re` files, whose grammar clang-format can change.
 
-vcpkg may download packages and build tools during configuration.
-The lexer currently recognizes only placeholder identifiers and whitespace;
-it does not define LUCA's eventual syntax. Set `BUILD_TESTING=OFF` at
-configuration time to build the core without the GoogleTest dependency.
+vcpkg may download packages and build tools during configuration. Set
+`BUILD_TESTING=OFF` at configuration time to build the core without the
+GoogleTest dependency.

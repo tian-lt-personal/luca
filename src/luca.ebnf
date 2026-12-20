@@ -1,9 +1,9 @@
 (*
- * LUCA CIC prototype syntax; not implemented yet.
+ * LUCA CIC prototype syntax; parser not implemented yet.
  *
  * - Source: UTF-8 without a BOM; only comments may contain non-ASCII text.
- *   Whitespace and comments are discarded; block comments do not nest.
- *   Use the longest token; comment delimiters take precedence over /.
+ *   Whitespace and line comments are discarded; // takes precedence over /.
+ *   Use the longest token.
  * - Names: Keywords are reserved; _ is an ordinary name.
  * - Precedence, highest first (with associativity):
  *   application (...)  left
@@ -36,7 +36,6 @@ punctuation     = "(" | ")" | "{" | "}" | ":" | "," | ";" | "=" | "->" | "=>"
                 | "+" | "-" | "*" | "/" | "%" ;
 whitespace      = ? ASCII space, horizontal tab, CR, or LF ? ;
 line_comment    = "//", { ? Unicode scalar except LF ? } ;
-block_comment   = "/*", { ? Unicode scalar before the first closing delimiter ? }, "*/" ;
 
 (* Parsing *)
 program       = { declaration }, ? end of input ? ;

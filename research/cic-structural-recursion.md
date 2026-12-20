@@ -1,7 +1,7 @@
 # Structural recursion and `decreases`
 
 Research date: 2026-12-20. This note records a proposal and experiments with
-Rocq 9.3.1; the current [LUCA grammar](../src/luca.ebnf) is not implemented.
+Rocq 9.3.1; the parser for the current [LUCA grammar](../src/luca.ebnf) is not implemented.
 
 ## Recommendation
 

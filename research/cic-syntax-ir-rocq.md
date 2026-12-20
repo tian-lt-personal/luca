@@ -3,9 +3,8 @@
 Research date: 2026-12-20. These are prototype findings, not an implemented
 LUCA compiler. The current syntax proposal is [luca.ebnf](../src/luca.ebnf).
 The earlier [language proposal](cic-language-design.md) and experiment sources
-use `fn`; the current grammar uses `function` and also specifies C-style
-block comments. LUCA source comments use `//` and `/* ... */`; comments in
-the EBNF file itself use `(* ... *)`.
+use `fn`; the current grammar uses `function`. LUCA source comments use `//`;
+comments in the EBNF file itself use `(* ... *)`.
 
 ## Conclusion
 

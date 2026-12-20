@@ -26,9 +26,8 @@ division and remainder, addition and subtraction, and finally `->`. Binary
 arithmetic associates left, unary operators associate right, and `->`
 associates right. For example, `2 + 3 * 4` means `2 + (3 * 4)` and `a / b / c`
 means `(a / b) / c`. The EBNF describes a flat operator sequence; the
-precedence table determines its grouping for a Pratt parser. As in C-style
-lexing, `//` and `/*` start comments; they are not pairs of arithmetic
-operators.
+precedence table determines its grouping for a Pratt parser. During lexing,
+`//` starts a line comment; `/*` is a `/` followed by a `*`.
 
 ## Rocq mapping and edge cases
 
