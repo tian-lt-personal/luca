@@ -81,12 +81,19 @@ the execution environment behave as modeled.
 ## Parser API
 
 Include `luca/parser.hpp` and call `luca::parse(source)` to parse a complete
-program. The returned `luca::ast::program` owns its nodes and text and is
-movable. Child pointers remain valid for its lifetime, including after moves.
-Declarations and expressions are variants; their nodes retain
-half-open byte ranges into the original source, parentheses, operators,
-identifiers, and the original spelling of integer literals. See
+program. `parse` takes a `std::string` by value; pass an lvalue to keep the
+source for diagnostics if parsing fails, or move it when it is no longer
+needed. The returned `luca::ast::program` owns the source and nodes and is
+movable. Expression references remain valid while the program owns the nodes,
+including after moves. Source views must be reacquired after a move.
+Declarations and expressions are variants; their nodes retain half-open byte
+ranges into the source, including the ranges of identifiers and integer
+literals. Use `luca::ast::source_text(program, loc)` to read a range, or
+`luca::ast::source_text(program)` to read the full source. See
 [`ast.hpp`](src/luca/ast.hpp) for the node types.
+
+Function, theorem, and test declarations end with `.`. Inductive declarations
+end with `}`; constructors and match branches end with `;`.
 
 Invalid syntax throws `luca::parse_error`; invalid source bytes throw
 `luca::lexer_error`. Both provide an `offset()` in bytes and derive from

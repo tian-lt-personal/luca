@@ -1,0 +1,138 @@
+(*
+ * Research snapshot of a possible LUCA syntax extension, not the current grammar.
+ *
+ * The primitive types, Boolean literals and patterns, and string literals
+ * below are a proposal; the current lexer and parser do not implement them.
+ *
+ * - Source: UTF-8 without a BOM; comments and string literals may contain
+ *   non-ASCII text. Whitespace and line comments are discarded; // takes
+ *   precedence over / outside strings. Use the longest token.
+ * - Names: Keywords are reserved; _ is an ordinary name.
+ * - Built-ins: int and bool denote the same types as prelude Int and Bool;
+ *   true and false denote BTrue and BFalse. string denotes a byte sequence.
+ *   A decoded string literal is encoded as UTF-8 without normalization.
+ *   A test returns bool and passes on true.
+ * - Strings: \' and \\ encode apostrophe and backslash; \n, \r, \t and \0
+ *   encode U+000A, U+000D, U+0009 and U+0000. \u{h...} encodes one scalar
+ *   with 1 to 6 hex digits; reject surrogates and values above U+10FFFF.
+ *   Raw ASCII controls, CR and LF are not allowed in strings.
+ * - Precedence, highest first (with associativity):
+ *   application (...)  left
+ *   prefix + -         right
+ *   infix * / %        left
+ *   infix + -          left
+ *   ->                 right
+ *   Group expressions using this table.
+ * - Arithmetic: The prelude provides unbounded Nat and Int. Decimal literals
+ *   and operators require a unique numeric type; there are no implicit conversions.
+ *   Unary + accepts either type; unary - accepts Int. Nat subtraction saturates at 0.
+ *   Division truncates toward zero; x / 0 is 0 and x % 0 is x.
+ *   Rocq uses Nat.add/sub/mul/div/modulo and Z.add/sub/mul/quot/rem/opp.
+ * - Inductives: Parameters are uniform; products after the colon define indices.
+ * - Match: as and in names scope over return; in names the family's indices.
+ * - Recursion: decreases names the structurally recursive parameter.
+ * - Constants: Functions and theorems with () are referenced by name.
+ * - Checks: Theorem bodies prove propositions.
+ *)
+
+(* Lexing *)
+keyword         = "inductive" | "function" | "theorem" | "test" | "decreases"
+                | "let" | "in" | "match" | "as" | "return" | "Type" | "Prop"
+                | "int" | "bool" | "string" | "true" | "false" ;
+identifier      = ( letter | "_" ), { letter | digit | "_" } ;
+letter          = ? ASCII A-Z or a-z ? ;
+digit           = ? ASCII 0-9 ? ;
+integer_literal = digit, { digit } ;
+boolean_literal = "true" | "false" ;
+string_literal  = quote, { string_character | escape_sequence }, quote ;
+quote           = ? U+0027 APOSTROPHE ? ;
+backslash       = ? U+005C REVERSE SOLIDUS ? ;
+string_character = ? Unicode scalar except apostrophe, backslash,
+                     U+0000 through U+001F, and U+007F ? ;
+escape_sequence = backslash, ( quote | backslash | "n" | "r" | "t" | "0" | unicode_escape ) ;
+unicode_escape  = "u", "{", hex_digit, [ hex_digit ], [ hex_digit ], [ hex_digit ],
+                  [ hex_digit ], [ hex_digit ], "}" ;
+hex_digit       = digit | ? ASCII A-F or a-f ? ;
+punctuation     = "(" | ")" | "{" | "}" | ":" | "," | ";" | "=" | "->" | "=>"
+                | "+" | "-" | "*" | "/" | "%" ;
+whitespace      = ? ASCII space, horizontal tab, CR, or LF ? ;
+line_comment    = "//", { ? Unicode scalar except LF ? } ;
+
+(* Parsing *)
+program       = { dcl }, ? end of input ? ;
+dcl           = "inductive", identifier, [ "(", binder_seq, ")" ], ":", expression,
+                "{", { ctor }, "}"
+              | "function", identifier, "(", [ binder_seq ], ")", "->", expression,
+                [ "decreases", identifier ], "=", expression, ";"
+              | "theorem", identifier, "(", [ binder_seq ], ")", ":", expression,
+                [ "decreases", identifier ], "=", expression, ";"
+              | "test", identifier, "=", expression, ";" ;
+ctor          = identifier, [ "(", binder_seq, ")" ], ":", expression, ";" ;
+binder_seq    = binder, { ",", binder } ;
+binder        = identifier, ":", expression ;
+name_seq      = identifier, { ",", identifier } ;
+branch        = pattern, "=>", expression, ";" ;
+pattern       = identifier, [ "(", name_seq, ")" ] | boolean_literal ;
+
+expression    = "function", "(", binder_seq, ")", "=>", expression
+              | "let", binder, "=", expression, "in", expression
+              | "match", expression, [ "as", identifier ],
+                [ "in", identifier, "(", name_seq, ")" ], "return", expression,
+                "{", { branch }, "}"
+              | "(", binder, ")", "->", expression
+              | operator_expression, [ "->", expression ] ;
+operator_expression
+              = operand, { binary_operator, operand } ;
+operand       = { unary_operator }, application ;
+binary_operator
+              = "+" | "-" | "*" | "/" | "%" ;
+unary_operator = "+" | "-" ;
+application   = atom, { "(", expression, { ",", expression }, ")" } ;
+atom          = identifier | integer_literal | boolean_literal | string_literal
+              | builtin_type | "Type" | "Prop" | "(", expression, ")" ;
+builtin_type  = "int" | "bool" | "string" ;
+
+(* Examples use prelude Nat, Zero, Succ, Int, Bool, BFalse, BTrue, Eq, and refl.
+
+inductive Vec(A: Type) : (n: Nat) -> Type {
+  Nil : Vec(A, Zero);
+  Cons(n: Nat, head: A, tail: Vec(A, n)) : Vec(A, Succ(n));
+}
+
+function negate(b: Bool) -> Bool =
+  match b return Bool {
+    BFalse => BTrue;
+    BTrue => BFalse;
+  };
+
+function increment(n: Nat) -> Nat = n + 1;
+
+function flip(n: Nat, xs: Vec(Bool, n)) -> Vec(Bool, n) decreases xs =
+  match xs as ys in Vec(k) return Vec(Bool, k) {
+    Nil => Nil(Bool);
+    Cons(m, b, tail) => Cons(Bool, m, negate(b), flip(m, tail));
+  };
+
+theorem flip_nil() : Eq(Vec(Bool, Zero), flip(Zero, Nil(Bool)), Nil(Bool)) =
+  refl(Vec(Bool, Zero), Nil(Bool));
+
+theorem arithmetic_precedence() : Eq(Int, 2 + 3 * 4, 14) = refl(Int, 14);
+theorem negative_division() : Eq(Int, -7 / 3, -2) = refl(Int, -2);
+theorem natural_subtraction() : Eq(Nat, 2 - 3, 0) = refl(Nat, 0);
+
+test negate_false_is_true = negate(BFalse);
+
+test flip_true =
+  match flip(Succ(Zero), Cons(Bool, Zero, BTrue, Nil(Bool))) return Bool {
+    Nil => BFalse;
+    Cons(m, b, tail) => negate(b);
+  };
+
+// Proposed primitive syntax:
+function invert(b: bool) -> bool =
+  match b return bool { true => false; false => true; };
+function answer() -> int = -42;
+function greeting() -> string = 'hello';
+theorem same_text() : Eq(string, 'A\0B', 'A\u{0}B') = refl(string, 'A\0B');
+test literal_true = true;
+*)
