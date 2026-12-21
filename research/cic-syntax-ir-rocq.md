@@ -5,6 +5,8 @@ LUCA compiler. The current syntax proposal is [luca.ebnf](../src/luca.ebnf).
 The earlier [language proposal](cic-language-design.md) and experiment sources
 use `fn`; the current grammar uses `function`. LUCA source comments use `//`;
 comments in the EBNF file itself use `(* ... *)`.
+The grammar now permits omitted constructor results and match motives; their
+elaboration is not implemented by the production parser.
 
 ## Conclusion
 

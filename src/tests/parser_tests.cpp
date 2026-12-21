@@ -81,12 +81,16 @@ TEST(Parser, Parse_WithEmptyAndTriviaOnlyInput_ShouldReturnEmptyProgramSucc) {
 
 TEST(Parser, Parse_WithGrammarExamples_ShouldBuildSurfaceAstSucc) {
   constexpr std::string_view source = R"(
+inductive Maybe(A: Type) : Type {
+  None;
+  Some(value: A);
+}.
 inductive Vec(A: Type) : (n: Nat) -> Type {
   Nil : Vec(A, Zero);
   Cons(n: Nat, head: A, tail: Vec(A, n)) : Vec(A, Succ(n));
-}
+}.
 function negate(b: Bool) -> Bool =
-  match b return Bool { BFalse => BTrue; BTrue => BFalse; }.
+  match b { BFalse => BTrue; BTrue => BFalse; }.
 function increment(n: Nat) -> Nat = n + 1.
 function flip(n: Nat, xs: Vec(Bool, n)) -> Vec(Bool, n) decreases xs =
   match xs as ys in Vec(k) return Vec(Bool, k) {
@@ -99,14 +103,18 @@ theorem arithmetic_precedence() : Eq(Int, 2 + 3 * 4, 14) = refl(Int, 14).
 theorem negative_division() : Eq(Int, -7 / 3, -2) = refl(Int, -2).
 theorem natural_subtraction() : Eq(Nat, 2 - 3, 0) = refl(Nat, 0).
 test negate_false_is_true = negate(BFalse).
-test flip_true = match flip(Succ(Zero), Cons(Bool, Zero, BTrue, Nil(Bool))) return Bool {
+test flip_true = match flip(Succ(Zero), Cons(Bool, Zero, BTrue, Nil(Bool))) {
   Nil => BFalse;
   Cons(m, b, tail) => negate(b);
 }.
 )";
   const auto program = luca::parse(std::string(source));
-  ASSERT_EQ(program.dcls.size(), 10);
-  const auto& vec = std::get<ast::inductive_dcl>(program.dcls[0]);
+  ASSERT_EQ(program.dcls.size(), 11);
+  const auto& maybe = std::get<ast::inductive_dcl>(program.dcls[0]);
+  ASSERT_EQ(maybe.ctors.size(), 2);
+  EXPECT_FALSE(maybe.ctors[0].type);
+  EXPECT_FALSE(maybe.ctors[1].type);
+  const auto& vec = std::get<ast::inductive_dcl>(program.dcls[1]);
   EXPECT_EQ(name(program, vec.name), "Vec");
   ASSERT_EQ(vec.parameters.size(), 1);
   EXPECT_EQ(name(program, vec.parameters[0].name), "A");
@@ -120,15 +128,15 @@ test flip_true = match flip(Succ(Zero), Cons(Bool, Zero, BTrue, Nil(Bool))) retu
   EXPECT_EQ(name(program, vec.ctors[1].name), "Cons");
   ASSERT_EQ(vec.ctors[1].parameters.size(), 3);
   EXPECT_EQ(name(program, vec.ctors[1].parameters[2].name), "tail");
-  expect_range(source, vec.loc,
-               source.substr(source.find("inductive"), source.find('}') + 1 - source.find("inductive")));
+  const auto vec_begin = source.find("inductive Vec");
+  expect_range(source, vec.loc, source.substr(vec_begin, source.find('}', vec_begin) + 2 - vec_begin));
   expect_range(source, vec.name.loc, "Vec");
   expect_range(source, vec.parameters[0].loc, "A: Type");
   expect_range(source, vec.type.loc, "(n: Nat) -> Type");
   expect_range(source, arity.parameter.loc, "n: Nat");
   expect_range(source, vec.ctors[0].loc, "Nil : Vec(A, Zero);");
 
-  const auto& flip = std::get<ast::function_dcl>(program.dcls[3]);
+  const auto& flip = std::get<ast::function_dcl>(program.dcls[4]);
   ASSERT_EQ(flip.parameters.size(), 2);
   ASSERT_TRUE(flip.decreases);
   EXPECT_EQ(name(program, *flip.decreases), "xs");
@@ -137,6 +145,8 @@ test flip_true = match flip(Succ(Zero), Cons(Bool, Zero, BTrue, Nil(Bool))) retu
   ASSERT_TRUE(match.as_name);
   EXPECT_EQ(name(program, *match.as_name), "ys");
   ASSERT_TRUE(match.in);
+  ASSERT_TRUE(match.return_type);
+  EXPECT_TRUE(std::holds_alternative<ast::application_expr>(match.return_type->get().value));
   EXPECT_EQ(name(program, match.in->family), "Vec");
   ASSERT_EQ(match.in->indices.size(), 1);
   EXPECT_EQ(name(program, match.in->indices[0]), "k");
@@ -150,17 +160,17 @@ test flip_true = match flip(Succ(Zero), Cons(Bool, Zero, BTrue, Nil(Bool))) retu
   expect_range(source, match.branches[0].loc, "Nil => Nil(Bool);");
   EXPECT_TRUE(std::holds_alternative<ast::application_expr>(match.branches[1].body.value));
 
-  const auto& theorem = std::get<ast::theorem_dcl>(program.dcls[4]);
+  const auto& theorem = std::get<ast::theorem_dcl>(program.dcls[5]);
   EXPECT_EQ(name(program, theorem.name), "flip_nil");
   EXPECT_TRUE(theorem.parameters.empty());
   EXPECT_FALSE(theorem.decreases);
   EXPECT_TRUE(std::holds_alternative<ast::application_expr>(theorem.proposition.value));
-  EXPECT_EQ(name(program, std::get<ast::test_dcl>(program.dcls[9]).name), "flip_true");
+  EXPECT_EQ(name(program, std::get<ast::test_dcl>(program.dcls[10]).name), "flip_true");
 }
 
 TEST(Parser, Parse_WithOptionalDclForms_ShouldPreserveContentAndRangesSucc) {
-  constexpr std::string_view source = R"(inductive Empty : Prop {}
-inductive One(A: Type) : Type { only(x: A): One(A); }
+  constexpr std::string_view source = R"(inductive Empty : Prop {}.
+inductive One(A: Type) : Type { only(x: A): One(A); }.
 function f() -> Type = Prop.
 theorem t(x: Type) : Prop decreases x = x.
 test _ = 007.)";
@@ -170,7 +180,7 @@ test _ = 007.)";
   EXPECT_TRUE(empty.parameters.empty());
   EXPECT_TRUE(empty.ctors.empty());
   EXPECT_EQ(node<ast::sort_expr>(empty.type).value, ast::sort::prop);
-  expect_range(source, empty.loc, "inductive Empty : Prop {}");
+  expect_range(source, empty.loc, "inductive Empty : Prop {}.");
   const auto& one = std::get<ast::inductive_dcl>(program.dcls[1]);
   EXPECT_EQ(name(program, one.ctors[0].parameters[0].name), "x");
   const auto& function = std::get<ast::function_dcl>(program.dcls[2]);
@@ -190,12 +200,12 @@ test _ = 007.)";
 }
 
 TEST(Parser, Parse_WithDotTerminatedDcls_ShouldPreserveRangesSucc) {
-  constexpr std::string_view source = "inductive X:Type{A:X;B:X;}function f()->X=A.theorem p():X=A.test t=A.";
+  constexpr std::string_view source = "inductive X:Type{A:X;B:X;}.function f()->X=A.theorem p():X=A.test t=A.";
   const auto program = luca::parse(std::string(source));
   ASSERT_EQ(program.dcls.size(), 4);
   const auto& inductive = std::get<ast::inductive_dcl>(program.dcls[0]);
   ASSERT_EQ(inductive.ctors.size(), 2);
-  expect_range(source, inductive.loc, "inductive X:Type{A:X;B:X;}");
+  expect_range(source, inductive.loc, "inductive X:Type{A:X;B:X;}.");
   expect_range(source, inductive.ctors[0].loc, "A:X;");
   expect_range(source, inductive.ctors[1].loc, "B:X;");
   expect_range(source, std::get<ast::function_dcl>(program.dcls[1]).loc, "function f()->X=A.");
@@ -203,12 +213,96 @@ TEST(Parser, Parse_WithDotTerminatedDcls_ShouldPreserveRangesSucc) {
   expect_range(source, std::get<ast::test_dcl>(program.dcls[3]).loc, "test t=A.");
 }
 
-TEST(Parser, Parse_WithSemicolonTerminatedDcls_ShouldRejectInputFail) {
+TEST(Parser, Parse_WithOptionalConstructorResults_ShouldPreserveAbsenceAndRangesSucc) {
+  constexpr std::string_view source = R"(inductive Option(A:Type):Type {
+  None;
+  Some(value:A);
+  Explicit(value:A):Option(A);
+}.
+inductive Indexed:(n:Nat)->Type { Missing; }.)";
+  const auto program = luca::parse(std::string(source));
+  ASSERT_EQ(program.dcls.size(), 2);
+  const auto& option = std::get<ast::inductive_dcl>(program.dcls[0]);
+  ASSERT_EQ(option.ctors.size(), 3);
+  EXPECT_FALSE(option.ctors[0].type);
+  EXPECT_FALSE(option.ctors[1].type);
+  ASSERT_TRUE(option.ctors[2].type);
+  EXPECT_TRUE(std::holds_alternative<ast::application_expr>(option.ctors[2].type->get().value));
+  expect_range(source, option.ctors[0].loc, "None;");
+  expect_range(source, option.ctors[1].loc, "Some(value:A);");
+  expect_range(source, option.ctors[2].loc, "Explicit(value:A):Option(A);");
+  const auto& indexed = std::get<ast::inductive_dcl>(program.dcls[1]);
+  EXPECT_FALSE(indexed.ctors[0].type);  // The parser does not enforce the indexed-family rule.
+}
+
+TEST(Parser, Parse_WithOptionalMatchMotive_ShouldPreservePresenceAndScopesSucc) {
+  constexpr std::string_view source = R"(test inferred=match xs as ys in Vec(k) { Nil=>x; Cons(n,y,tail)=>y; }.
+test explicit=match xs as ys in Vec(k) return Vec(Bool,k) { Nil=>x; Cons(n,y,tail)=>y; }.)";
+  const auto program = luca::parse(std::string(source));
+  ASSERT_EQ(program.dcls.size(), 2);
+  const auto& inferred = node<ast::match_expr>(std::get<ast::test_dcl>(program.dcls[0]).body);
+  ASSERT_TRUE(inferred.as_name);
+  ASSERT_TRUE(inferred.in);
+  EXPECT_EQ(name(program, *inferred.as_name), "ys");
+  EXPECT_EQ(name(program, inferred.in->indices[0]), "k");
+  EXPECT_FALSE(inferred.return_type);
+  const auto& explicit_match = node<ast::match_expr>(std::get<ast::test_dcl>(program.dcls[1]).body);
+  ASSERT_TRUE(explicit_match.return_type);
+  expect_range(source, explicit_match.return_type->get().loc, "Vec(Bool,k)");
+}
+
+TEST(Parser, Parse_WithBraceEndedDcls_ShouldPreserveDotAndRangesSucc) {
+  constexpr std::string_view source =
+      R"(inductive X:Type{A;B;}.function f(x:X)->X=match x {A=>A;B=>B; }.theorem p():X=match A {A=>A;B=>B; }.
+test t=let x:X=A in match x {A=>A;B=>B; }. // trailing comment
+test next=A.)";
+  const auto program = luca::parse(std::string(source));
+  ASSERT_EQ(program.dcls.size(), 5);
+  expect_range(source, std::get<ast::inductive_dcl>(program.dcls[0]).loc, "inductive X:Type{A;B;}.");
+  expect_range(source, std::get<ast::function_dcl>(program.dcls[1]).loc, "function f(x:X)->X=match x {A=>A;B=>B; }.");
+  expect_range(source, std::get<ast::theorem_dcl>(program.dcls[2]).loc, "theorem p():X=match A {A=>A;B=>B; }.");
+  expect_range(source, std::get<ast::test_dcl>(program.dcls[3]).loc, "test t=let x:X=A in match x {A=>A;B=>B; }.");
+  expect_range(source, std::get<ast::test_dcl>(program.dcls[4]).loc, "test next=A.");
+}
+
+TEST(Parser, Parse_WithNestedBraces_ShouldSeparateInductiveAndMatchBodiesSucc) {
+  constexpr std::string_view source = R"(inductive X:match b {BFalse=>Type;BTrue=>Type;} {A;}.
+test t=match a {A=>match b {BFalse=>BFalse;BTrue=>BTrue;};}.)";
+  const auto program = luca::parse(std::string(source));
+  ASSERT_EQ(program.dcls.size(), 2);
+  const auto& inductive = std::get<ast::inductive_dcl>(program.dcls[0]);
+  EXPECT_TRUE(std::holds_alternative<ast::match_expr>(inductive.type.value));
+  ASSERT_EQ(inductive.ctors.size(), 1);
+  const auto& outer = node<ast::match_expr>(std::get<ast::test_dcl>(program.dcls[1]).body);
+  ASSERT_EQ(outer.branches.size(), 1);
+  EXPECT_TRUE(std::holds_alternative<ast::match_expr>(outer.branches[0].body.value));
+}
+
+TEST(Parser, Parse_WithMissingDeclarationDot_ShouldRejectInputFail) {
   for (std::string_view source :
-       std::array{"function f()->T=x;", "theorem p():T=x;", "test t=x;", "test t=match x return T { C=>x; };"}) {
+       std::array{"inductive X:Type{}", "function f()->T=x", "theorem p():T=x", "test t=x",
+                  "function f()->T=match x {}", "theorem p():T=match x {}", "test t=match x {}",
+                  "test t=let x:T=y in match x {}", "test t=(match x {})", "test t=f(match x {})"}) {
+    SCOPED_TRACE(source);
+    expect_parse_error(source, source.size(), "expected '.', found end of input");
+  }
+  constexpr std::string_view next = "test t=x test next=x.";
+  expect_parse_error(next, next.find("test", 1), "expected '.', found 'test'");
+  constexpr std::string_view next_after_brace = "inductive X:Type{}test next=x.";
+  expect_parse_error(next_after_brace, next_after_brace.find("test"), "expected '.', found 'test'");
+  constexpr std::string_view next_after_match = "test t=match x {} // comment\nfunction f()->T=x.";
+  expect_parse_error(next_after_match, next_after_match.find("function"), "expected '.', found 'function'");
+}
+
+TEST(Parser, Parse_WithSemicolonTerminatedDcls_ShouldRejectInputFail) {
+  for (std::string_view source : std::array{"function f()->T=x;", "theorem p():T=x;", "test t=x;"}) {
     SCOPED_TRACE(source);
     expect_parse_error(source, source.rfind(';'), "expected '.', found ';'");
   }
+  constexpr std::string_view brace_source = "test t=match x return T { C=>x; };";
+  expect_parse_error(brace_source, brace_source.rfind(';'), "expected '.', found ';'");
+  constexpr std::string_view inductive_source = "inductive X:Type{C;};";
+  expect_parse_error(inductive_source, inductive_source.rfind(';'), "expected '.', found ';'");
 }
 
 TEST(Parser, Parse_WithDotTerminatedCtor_ShouldRejectInputFail) {
@@ -555,6 +649,26 @@ TEST(Parser, Move_WithParsedProgram_ShouldPreserveExprReferencesSucc) {
   EXPECT_EQ(name(assigned, node<ast::application_expr>(*original).callee), "f");
 }
 
+TEST(Parser, Move_WithOptionalExprReferences_ShouldPreserveThemSucc) {
+  auto initial = luca::parse("inductive X:Type{C:X;D;}. test t=match x return X {C=>x;D=>x;}.");
+  const auto& ctor = std::get<ast::inductive_dcl>(initial.dcls[0]).ctors[0];
+  const auto& match = node<ast::match_expr>(std::get<ast::test_dcl>(initial.dcls[1]).body);
+  ASSERT_TRUE(ctor.type);
+  ASSERT_TRUE(match.return_type);
+  const auto* result_type = &ctor.type->get();
+  const auto* motive = &match.return_type->get();
+
+  auto moved = std::move(initial);
+  const auto& moved_ctor = std::get<ast::inductive_dcl>(moved.dcls[0]).ctors[0];
+  const auto& moved_match = node<ast::match_expr>(std::get<ast::test_dcl>(moved.dcls[1]).body);
+  ASSERT_TRUE(moved_ctor.type);
+  ASSERT_TRUE(moved_match.return_type);
+  EXPECT_EQ(&moved_ctor.type->get(), result_type);
+  EXPECT_EQ(&moved_match.return_type->get(), motive);
+  EXPECT_EQ(name(moved, *result_type), "X");
+  EXPECT_EQ(name(moved, *motive), "X");
+}
+
 TEST(Parser, Parse_WithLongBinaryChain_ShouldBuildAstSucc) {
   const auto program = luca::parse(long_binary_chain() + ".");
   EXPECT_TRUE(std::holds_alternative<ast::binary_expr>(test_body(program).value));
@@ -607,6 +721,7 @@ TEST(Parser, Parse_WithMissingRequiredSyntax_ShouldReportLocationFail) {
       example{"function f() -> T decreases = x.", "=", "expected an identifier, found '='"},
       example{"inductive X Type {}", "Type", "expected ':', found 'Type'"},
       example{"inductive X : Type { C : X }", "}", "expected ';', found '}'"},
+      example{"inductive X : Type { C : ; }", ";", "expected an expression, found ';'"},
       example{"inductive X : Type {", "", "expected '}', found end of input"},
       example{"test x = (a.", ".", "expected ')', found '.'"},
       example{"test x = (a. @", ".", "expected ')', found '.'"},
@@ -618,7 +733,7 @@ TEST(Parser, Parse_WithMissingRequiredSyntax_ShouldReportLocationFail) {
       example{"test x = a -> .", ".", "expected an expression, found '.'"},
       example{"test x = function(a: T) x.", "x.", "expected '=>', found 'x'"},
       example{"test x = let a: T = b a.", "a.", "expected 'in', found 'a'"},
-      example{"test x = match a {} .", "{", "expected 'return', found '{'"},
+      example{"test x = match a return {} .", "{", "expected an expression, found '{'"},
       example{"test x = match a return T { C => x } .", "}", "expected ';', found '}'"},
       example{"test x = match a return T { C => x;", "", "expected '}', found end of input"},
   };
@@ -632,8 +747,8 @@ TEST(Parser, Parse_WithMissingRequiredSyntax_ShouldReportLocationFail) {
 
 TEST(Parser, Parse_WithInvalidListsAndDelimiters_ShouldRejectInputFail) {
   constexpr std::array invalid{
-      "inductive X() : Type {}",
-      "inductive X : Type { C() : X; }",
+      "inductive X() : Type {}.",
+      "inductive X : Type { C() : X; }.",
       "function f(x: T,) -> T = x.",
       "theorem t(,x: T) : T = x.",
       "test x = f().",

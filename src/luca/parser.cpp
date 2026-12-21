@@ -262,8 +262,8 @@ ast::expr& parse_match(parse_state& p) {
     in = ast::match_in{
         .family = std::move(family), .indices = std::move(indices), .loc = {.begin = in_begin, .end = in_end}};
   }
-  expect(p, token_kind::kw_return, "'return'");
-  auto& return_type = parse_expr(p);
+  std::optional<std::reference_wrapper<ast::expr>> return_type;
+  if (consume(p, token_kind::kw_return)) return_type = parse_expr(p);
   expect(p, token_kind::left_brace, "'{'");
   std::vector<ast::match_branch> branches;
   while (peek(p).kind != token_kind::right_brace && peek(p).kind != token_kind::end)
@@ -343,8 +343,8 @@ ast::ctor parse_ctor(parse_state& p) {
   auto name = parse_identifier(p);
   const auto begin = name.loc.begin;
   auto parameters = parse_optional_parameters(p);
-  expect(p, token_kind::colon, "':'");
-  auto& type = parse_expr(p);
+  std::optional<std::reference_wrapper<ast::expr>> type;
+  if (consume(p, token_kind::colon)) type = parse_expr(p);
   const auto end = expect(p, token_kind::semicolon, "';'").end;
   return {
       .name = std::move(name), .parameters = std::move(parameters), .type = type, .loc = {.begin = begin, .end = end}};
@@ -359,7 +359,8 @@ ast::inductive_dcl parse_inductive(parse_state& p) {
   expect(p, token_kind::left_brace, "'{'");
   std::vector<ast::ctor> ctors;
   while (peek(p).kind != token_kind::right_brace && peek(p).kind != token_kind::end) ctors.push_back(parse_ctor(p));
-  const auto end = expect(p, token_kind::right_brace, "'}'").end;
+  expect(p, token_kind::right_brace, "'}'");
+  const auto end = expect(p, token_kind::dot, "'.'").end;
   return {.name = std::move(name),
           .parameters = std::move(parameters),
           .type = type,

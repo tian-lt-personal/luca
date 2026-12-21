@@ -101,7 +101,7 @@ struct match_expr {
   expr& scrutinee;
   std::optional<identifier> as_name;
   std::optional<match_in> in;
-  expr& return_type;
+  std::optional<std::reference_wrapper<expr>> return_type;
   std::vector<match_branch> branches;
 };
 
@@ -115,7 +115,7 @@ struct expr {
 struct ctor {
   identifier name;
   std::vector<binder> parameters;
-  expr& type;
+  std::optional<std::reference_wrapper<expr>> type;
   source_range loc;
 };
 

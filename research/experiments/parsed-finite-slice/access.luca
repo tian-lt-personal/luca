@@ -1,0 +1,43 @@
+inductive Role : Type {
+  Visitor;
+  Member;
+  Admin;
+}
+inductive Action : Type {
+  Read;
+  Edit;
+  Delete;
+}
+
+function permitted(role: Role, action: Action) -> Bool =
+  match role {
+    Visitor => match action { Read => BTrue; Edit => BFalse; Delete => BFalse; };
+    Member => match action { Read => BTrue; Edit => BTrue; Delete => BFalse; };
+    Admin => BTrue;
+  }
+
+function is_admin(role: Role) -> Bool =
+  match role { Visitor => BFalse; Member => BFalse; Admin => BTrue; }
+
+function is_read(action: Action) -> Bool =
+  match action { Read => BTrue; Edit => BFalse; Delete => BFalse; }
+
+// These quantify over every valid role or action, not just named test cases.
+theorem delete_requires_admin(r: Role)
+  : Eq(Bool, permitted(r, Delete), is_admin(r)) =
+  match r as x return Eq(Bool, permitted(x, Delete), is_admin(x)) {
+    Visitor => refl(Bool, BFalse);
+    Member => refl(Bool, BFalse);
+    Admin => refl(Bool, BTrue);
+  }
+
+theorem visitor_read_only(a: Action)
+  : Eq(Bool, permitted(Visitor, a), is_read(a)) =
+  match a as x return Eq(Bool, permitted(Visitor, x), is_read(x)) {
+    Read => refl(Bool, BTrue);
+    Edit => refl(Bool, BFalse);
+    Delete => refl(Bool, BFalse);
+  }
+
+test member_can_edit = permitted(Member, Edit).
+test admin_can_delete = permitted(Admin, Delete).

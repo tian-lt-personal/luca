@@ -92,8 +92,15 @@ literals. Use `luca::ast::source_text(program, loc)` to read a range, or
 `luca::ast::source_text(program)` to read the full source. See
 [`ast.hpp`](src/luca/ast.hpp) for the node types.
 
-Function, theorem, and test declarations end with `.`. Inductive declarations
-end with `}`; constructors and match branches end with `;`.
+All declarations, including inductives, end with `.`. Constructors and match
+branches end with `;`. For a non-indexed inductive, a constructor may omit its
+result type; it denotes the inductive applied to its uniform parameters. An
+indexed constructor needs an explicit result type. The parser retains omitted
+constructor types as absent and does not enforce this semantic rule.
+
+A match may omit `return` when its motive can be inferred; an explicit motive
+remains available for dependent matches. The AST retains its absence, and the
+parser does not perform inference or check whether a motive is needed.
 
 Invalid syntax throws `luca::parse_error`; invalid source bytes throw
 `luca::lexer_error`. Both provide an `offset()` in bytes and derive from

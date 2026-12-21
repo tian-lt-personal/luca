@@ -1,0 +1,66 @@
+// A finite, two-attempt model. The tags are fixed and never reused.
+inductive Phase : Type {
+  Idle : Phase;
+  RunningA : Phase;
+  Failed : Phase;
+  RunningB : Phase;
+  Installed : Phase;
+}
+inductive Event : Type {
+  StartA : Event;
+  FinishA : Event;
+  FailA : Event;
+  StartB : Event;
+  FinishB : Event;
+}
+
+function advance(state: Phase, event: Event) -> Phase =
+  match state return Phase {
+    Idle => match event return Phase {
+      StartA => RunningA; FinishA => Idle; FailA => Idle; StartB => Idle; FinishB => Idle;
+    };
+    RunningA => match event return Phase {
+      StartA => RunningA; FinishA => Installed; FailA => Failed; StartB => RunningA; FinishB => RunningA;
+    };
+    Failed => match event return Phase {
+      StartA => Failed; FinishA => Failed; FailA => Failed; StartB => RunningB; FinishB => Failed;
+    };
+    RunningB => match event return Phase {
+      StartA => RunningB; FinishA => RunningB; FailA => RunningB; StartB => RunningB; FinishB => Installed;
+    };
+    Installed => Installed;
+  }.
+
+function is_installed(state: Phase) -> Bool =
+  match state return Bool {
+    Idle => BFalse; RunningA => BFalse; Failed => BFalse; RunningB => BFalse; Installed => BTrue;
+  }.
+
+function is_running_b(state: Phase) -> Bool =
+  match state return Bool {
+    Idle => BFalse; RunningA => BFalse; Failed => BFalse; RunningB => BTrue; Installed => BFalse;
+  }.
+
+function is_finish_b(event: Event) -> Bool =
+  match event return Bool {
+    StartA => BFalse; FinishA => BFalse; FailA => BFalse; StartB => BFalse; FinishB => BTrue;
+  }.
+
+// For every event, the retry finishes exactly when its own completion arrives.
+theorem only_current_completion(e: Event)
+  : Eq(Bool, is_installed(advance(RunningB, e)), is_finish_b(e)) =
+  match e as x return Eq(Bool, is_installed(advance(RunningB, x)), is_finish_b(x)) {
+    StartA => refl(Bool, BFalse);
+    FinishA => refl(Bool, BFalse);
+    FailA => refl(Bool, BFalse);
+    StartB => refl(Bool, BFalse);
+    FinishB => refl(Bool, BTrue);
+  }.
+
+theorem stale_completion_ignored()
+  : Eq(Phase, advance(RunningB, FinishA), RunningB) = refl(Phase, RunningB).
+
+test retry_ignores_old_completion =
+  is_running_b(advance(advance(advance(advance(Idle, StartA), FailA), StartB), FinishA)).
+test retry_accepts_current_completion =
+  is_installed(advance(advance(advance(advance(Idle, StartA), FailA), StartB), FinishB)).

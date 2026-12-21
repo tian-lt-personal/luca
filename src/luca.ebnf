@@ -5,8 +5,8 @@
  *   Whitespace and line comments are discarded; // takes precedence over /.
  *   Use the longest token.
  * - Names: Keywords are reserved; _ is an ordinary name.
- * - Declarations: Functions, theorems, and tests end in `.`; an inductive
- *   ends with `}`. Constructors and match branches end in `;`.
+ * - Declarations: All declarations end in `.`. Constructors and match
+ *   branches end in `;`.
  * - Precedence, highest first (with associativity):
  *   application (...)  left
  *   prefix + -         right
@@ -20,7 +20,10 @@
  *   Division truncates toward zero; x / 0 is 0 and x % 0 is x.
  *   Rocq uses Nat.add/sub/mul/div/modulo and Z.add/sub/mul/quot/rem/opp.
  * - Inductives: Parameters are uniform; products after the colon define indices.
- * - Match: as and in names scope over return; in names the family's indices.
+ *   An omitted constructor result for a non-indexed family means that family
+ *   applied to its uniform parameters. Indexed constructors require a result.
+ * - Match: The return motive may be omitted when it can be inferred. as and in
+ *   names scope over return; in names the family's indices.
  * - Recursion: decreases names the structurally recursive parameter.
  * - Constants: Functions and theorems with () are referenced by name.
  * - Checks: Theorem bodies prove propositions; tests return Bool and pass on
@@ -41,14 +44,15 @@ line_comment    = "//", { ? Unicode scalar except LF ? } ;
 
 (* Parsing *)
 program       = { dcl }, ? end of input ? ;
-dcl           = "inductive", identifier, [ "(", binder_seq, ")" ], ":", expression,
-                "{", { ctor }, "}"
-              | "function", identifier, "(", [ binder_seq ], ")", "->", expression,
-                [ "decreases", identifier ], "=", expression, "."
-              | "theorem", identifier, "(", [ binder_seq ], ")", ":", expression,
-                [ "decreases", identifier ], "=", expression, "."
-              | "test", identifier, "=", expression, "." ;
-ctor          = identifier, [ "(", binder_seq, ")" ], ":", expression, ";" ;
+dcl           = ( inductive_dcl | function_dcl | theorem_dcl | test_dcl ), "." ;
+inductive_dcl = "inductive", identifier, [ "(", binder_seq, ")" ], ":", expression,
+                "{", { ctor }, "}" ;
+function_dcl  = "function", identifier, "(", [ binder_seq ], ")", "->", expression,
+                [ "decreases", identifier ], "=", expression ;
+theorem_dcl   = "theorem", identifier, "(", [ binder_seq ], ")", ":", expression,
+                [ "decreases", identifier ], "=", expression ;
+test_dcl      = "test", identifier, "=", expression ;
+ctor          = identifier, [ "(", binder_seq, ")" ], [ ":", expression ], ";" ;
 binder_seq    = binder, { ",", binder } ;
 binder        = identifier, ":", expression ;
 name_seq      = identifier, { ",", identifier } ;
@@ -57,7 +61,7 @@ branch        = identifier, [ "(", name_seq, ")" ], "=>", expression, ";" ;
 expression    = "function", "(", binder_seq, ")", "=>", expression
               | "let", binder, "=", expression, "in", expression
               | "match", expression, [ "as", identifier ],
-                [ "in", identifier, "(", name_seq, ")" ], "return", expression,
+                [ "in", identifier, "(", name_seq, ")" ], [ "return", expression ],
                 "{", { branch }, "}"
               | "(", binder, ")", "->", expression
               | operator_expression, [ "->", expression ] ;
@@ -72,13 +76,18 @@ atom          = identifier | integer_literal | "Type" | "Prop" | "(", expression
 
 (* Examples use prelude Nat, Zero, Succ, Int, Bool, BFalse, BTrue, Eq, and refl.
 
+inductive Maybe(A: Type) : Type {
+  None;
+  Some(value: A);
+}.
+
 inductive Vec(A: Type) : (n: Nat) -> Type {
   Nil : Vec(A, Zero);
   Cons(n: Nat, head: A, tail: Vec(A, n)) : Vec(A, Succ(n));
-}
+}.
 
 function negate(b: Bool) -> Bool =
-  match b return Bool {
+  match b {
     BFalse => BTrue;
     BTrue => BFalse;
   }.
@@ -101,7 +110,7 @@ theorem natural_subtraction() : Eq(Nat, 2 - 3, 0) = refl(Nat, 0).
 test negate_false_is_true = negate(BFalse).
 
 test flip_true =
-  match flip(Succ(Zero), Cons(Bool, Zero, BTrue, Nil(Bool))) return Bool {
+  match flip(Succ(Zero), Cons(Bool, Zero, BTrue, Nil(Bool))) {
     Nil => BFalse;
     Cons(m, b, tail) => negate(b);
   }.

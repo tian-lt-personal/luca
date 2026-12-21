@@ -3,8 +3,9 @@
 Research date: 2026-12-20
 
 The current prototype syntax is in [luca.ebnf](../src/luca.ebnf). This older
-proposal and its experiments retain the earlier `fn` spelling and may differ
-from that grammar. Later investigations cover
+proposal and its experiments retain the earlier `fn` spelling and explicit
+match motives; the current grammar permits an omitted motive. Later
+investigations cover
 [syntax, IR and Rocq checking](cic-syntax-ir-rocq.md) and
 [structural recursion](cic-structural-recursion.md); the current arithmetic
 proposal is described in [CIC arithmetic](cic-arithmetic.md).
