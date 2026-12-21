@@ -2,8 +2,12 @@
 
 namespace luca {
 
-lexer_error::lexer_error(std::size_t offset, std::string_view message)
-    : std::runtime_error(std::string(message) + " at byte " + std::to_string(offset)), offset_(offset) {}
+std::string take_source(lexer&& input) noexcept {
+  auto source = std::move(input.source_);
+  input.source_.clear();
+  input.offset_ = 0;
+  return source;
+}
 
 token lexer::next() {
   const char* const source = source_.data();
@@ -16,6 +20,9 @@ token lexer::next() {
     const auto emit = [&](token_kind kind) {
       offset_ = static_cast<std::size_t>(cursor - source);
       return token{kind, static_cast<std::size_t>(start - source), offset_};
+    };
+    const auto span = [&](const char* first, const char* last) {
+      return source_range{static_cast<std::size_t>(first - source), static_cast<std::size_t>(last - source)};
     };
     /*!re2c
       re2c:define:YYCTYPE = "unsigned char";
@@ -42,7 +49,7 @@ token lexer::next() {
       whitespace { continue; }
       line_comment { continue; }
       line_comment [\x80-\xff] {
-        throw lexer_error(static_cast<std::size_t>(cursor - source - 1), "invalid UTF-8");
+        throw lexer_error(span(cursor - 1, cursor), "invalid UTF-8");
       }
       "inductive" { return emit(token_kind::kw_inductive); }
       "function"  { return emit(token_kind::kw_function); }
@@ -65,6 +72,7 @@ token lexer::next() {
       ":"  { return emit(token_kind::colon); }
       ","  { return emit(token_kind::comma); }
       ";"  { return emit(token_kind::semicolon); }
+      "."  { return emit(token_kind::dot); }
       "="  { return emit(token_kind::equals); }
       "->" { return emit(token_kind::arrow); }
       "=>" { return emit(token_kind::fat_arrow); }
@@ -73,9 +81,9 @@ token lexer::next() {
       "*"  { return emit(token_kind::star); }
       "/"  { return emit(token_kind::slash); }
       "%"  { return emit(token_kind::percent); }
-      utf8 { throw lexer_error(static_cast<std::size_t>(start - source), "non-ASCII character outside a comment"); }
-      [\x80-\xff] { throw lexer_error(static_cast<std::size_t>(start - source), "invalid UTF-8"); }
-      * { throw lexer_error(static_cast<std::size_t>(start - source), "unexpected character"); }
+      utf8 { throw lexer_error(span(start, cursor), "non-ASCII character outside a comment"); }
+      [\x80-\xff] { throw lexer_error(span(start, cursor), "invalid UTF-8"); }
+      * { throw lexer_error(span(start, cursor), "unexpected character"); }
       $ {
         offset_ = static_cast<std::size_t>(cursor - source);
         return {token_kind::end, offset_, offset_};

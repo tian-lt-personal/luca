@@ -72,21 +72,22 @@ TEST(Lexer, Next_WithKeywordsAndIdentifiers_ShouldUseLongestMatchSucc) {
 }
 
 TEST(Lexer, Next_WithPunctuationAndOperators_ShouldUseLongestMatchSucc) {
-  expect_tokens("(){}:,;=->=>+-*/%", {{token_kind::left_paren, "("},
-                                      {token_kind::right_paren, ")"},
-                                      {token_kind::left_brace, "{"},
-                                      {token_kind::right_brace, "}"},
-                                      {token_kind::colon, ":"},
-                                      {token_kind::comma, ","},
-                                      {token_kind::semicolon, ";"},
-                                      {token_kind::equals, "="},
-                                      {token_kind::arrow, "->"},
-                                      {token_kind::fat_arrow, "=>"},
-                                      {token_kind::plus, "+"},
-                                      {token_kind::minus, "-"},
-                                      {token_kind::star, "*"},
-                                      {token_kind::slash, "/"},
-                                      {token_kind::percent, "%"}});
+  expect_tokens("(){}:,;.=->=>+-*/%", {{token_kind::left_paren, "("},
+                                       {token_kind::right_paren, ")"},
+                                       {token_kind::left_brace, "{"},
+                                       {token_kind::right_brace, "}"},
+                                       {token_kind::colon, ":"},
+                                       {token_kind::comma, ","},
+                                       {token_kind::semicolon, ";"},
+                                       {token_kind::dot, "."},
+                                       {token_kind::equals, "="},
+                                       {token_kind::arrow, "->"},
+                                       {token_kind::fat_arrow, "=>"},
+                                       {token_kind::plus, "+"},
+                                       {token_kind::minus, "-"},
+                                       {token_kind::star, "*"},
+                                       {token_kind::slash, "/"},
+                                       {token_kind::percent, "%"}});
   expect_tokens("--->==>", {{token_kind::minus, "-"},
                             {token_kind::minus, "-"},
                             {token_kind::arrow, "->"},
@@ -98,6 +99,15 @@ TEST(Lexer, Next_WithPunctuationAndOperators_ShouldUseLongestMatchSucc) {
                                                  std::pair{"=>", token_kind::fat_arrow}}) {
     expect_tokens(spelling, {{kind, spelling}});
   }
+}
+
+TEST(Lexer, Next_WithDotsAdjacentToNamesAndIntegers_ShouldTokenizeSucc) {
+  expect_tokens("123.name..2", {{token_kind::integer_literal, "123"},
+                                {token_kind::dot, "."},
+                                {token_kind::identifier, "name"},
+                                {token_kind::dot, "."},
+                                {token_kind::dot, "."},
+                                {token_kind::integer_literal, "2"}});
 }
 
 TEST(Lexer, Next_WithDecimalLiterals_ShouldPreserveSpellingSucc) {
@@ -202,7 +212,7 @@ TEST(Lexer, Next_WithUnexpectedCharacters_ShouldRejectInputFail) {
 }
 
 TEST(Lexer, Next_WithFunctionDefinition_ShouldTokenizeSucc) {
-  expect_tokens("function add(x: Int, y: Int) -> Int = x + y;", {{token_kind::kw_function, "function"},
+  expect_tokens("function add(x: Int, y: Int) -> Int = x + y.", {{token_kind::kw_function, "function"},
                                                                  {token_kind::identifier, "add"},
                                                                  {token_kind::left_paren, "("},
                                                                  {token_kind::identifier, "x"},
@@ -219,7 +229,7 @@ TEST(Lexer, Next_WithFunctionDefinition_ShouldTokenizeSucc) {
                                                                  {token_kind::identifier, "x"},
                                                                  {token_kind::plus, "+"},
                                                                  {token_kind::identifier, "y"},
-                                                                 {token_kind::semicolon, ";"}});
+                                                                 {token_kind::dot, "."}});
 }
 
 TEST(Lexer, Next_WithEmptyInput_ShouldReturnEndSucc) { expect_tokens("", {}); }
@@ -262,6 +272,16 @@ TEST(Lexer, MoveAssignment_WithSelfMove_ShouldPreservePositionSucc) {
   auto& alias = original;
   original = std::move(alias);
   EXPECT_EQ(original.next(), (token{token_kind::identifier, 6, 12}));
+}
+
+TEST(Lexer, TakeSource_WithPartiallyReadSource_ShouldReturnSourceAndResetPositionSucc) {
+  for (const auto& source : std::array{std::string("first second"), std::string(64, 'a') + " second"}) {
+    luca::lexer input{source};
+    EXPECT_EQ(input.next().kind, token_kind::identifier);
+    EXPECT_EQ(luca::take_source(std::move(input)), source);
+    EXPECT_TRUE(input.source().empty());
+    EXPECT_EQ(input.next(), (token{.kind = token_kind::end, .begin = 0, .end = 0}));
+  }
 }
 
 }  // namespace

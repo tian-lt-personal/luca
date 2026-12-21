@@ -9,8 +9,8 @@ from that grammar. Later investigations cover
 [structural recursion](cic-structural-recursion.md); the current arithmetic
 proposal is described in [CIC arithmetic](cic-arithmetic.md).
 
-This is a proposal; the lexer follows the current EBNF, but the language's
-parser and semantics are not implemented. It targets a small, pure,
+This is a proposal; the lexer and surface parser follow the current EBNF,
+but the language's semantics are not implemented. It targets a small, pure,
 terminating fragment that can express dependent programs
 and explicit proof terms. LUCA owns a shared core, sends a faithful translation
 of that core to Rocq for checking, and emits C++ from the same core. The

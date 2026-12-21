@@ -1,10 +1,11 @@
 #pragma once
 
 #include <cstddef>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
+
+#include "luca/diag.hpp"
 
 namespace luca {
 
@@ -30,6 +31,7 @@ enum class token_kind {
   colon,
   comma,
   semicolon,
+  dot,
   equals,
   arrow,
   fat_arrow,
@@ -49,14 +51,9 @@ struct token {
   friend bool operator==(const token&, const token&) = default;
 };
 
-class lexer_error : public std::runtime_error {
+class lexer_error : public diagnostic_error {
  public:
-  lexer_error(std::size_t offset, std::string_view message);
-
-  [[nodiscard]] std::size_t offset() const noexcept { return offset_; }
-
- private:
-  std::size_t offset_;
+  using diagnostic_error::diagnostic_error;
 };
 
 class lexer {
@@ -83,8 +80,12 @@ class lexer {
   [[nodiscard]] token next();
 
  private:
+  friend std::string take_source(lexer&& input) noexcept;
+
   std::string source_;
   std::size_t offset_ = 0;
 };
+
+[[nodiscard]] std::string take_source(lexer&& input) noexcept;
 
 }  // namespace luca

@@ -13,6 +13,6 @@ add_custom_command(
   VERBATIM
 )
 
-add_library(luca STATIC lexer.hpp "${lexer_source}")
+add_library(luca STATIC ast.hpp diag.hpp diag.cpp lexer.hpp parser.hpp parser.cpp "${lexer_source}")
 target_compile_features(luca PUBLIC cxx_std_23)
 target_include_directories(luca PUBLIC "${PROJECT_SOURCE_DIR}")

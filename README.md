@@ -6,8 +6,9 @@ in types and theorems, and let humans or AI agents implement programs and proofs
 that satisfy those specifications. LUCA uses Rocq for verification and emits
 modern C++ itself from its own core intermediate representation (IR).
 
-This branch is a new design, not a working implementation. The language syntax,
-Rocq integration, C++ interface, and compiler are still to be defined.
+This branch is a new design with a lexer and surface AST parser for the
+[prototype grammar](src/luca.ebnf). Name resolution, type checking, Rocq
+integration, and C++ code generation are not implemented.
 The first-stage research evaluates [C#](research/dotnet-csharp-first-stage.md)
 and [OCaml](research/ocaml-rocq-first-stage.md) compiler hosts and includes
 small integration experiments. A separate
@@ -37,7 +38,7 @@ The intended workflow is:
 For example, a specification might require a sorting function to return a
 sorted sequence containing exactly the input elements. A proof must connect
 those properties to the actual implementation, not merely assert them. The
-concrete language syntax and the translation to Rocq remain design work.
+language design and the translation to Rocq remain work in progress.
 
 ## C++ and the verification boundary
 
@@ -76,6 +77,36 @@ the execution environment behave as modeled.
 - Define the native C++ boundary and make its assumptions explicit.
 - Extend the language and automation based on examples, verification needs,
   and measured runtime performance.
+
+## Parser API
+
+Include `luca/parser.hpp` and call `luca::parse(source)` to parse a complete
+program. The returned `luca::ast::program` owns its nodes and text and is
+movable. Child pointers remain valid for its lifetime, including after moves.
+Declarations and expressions are variants; their nodes retain
+half-open byte ranges into the original source, parentheses, operators,
+identifiers, and the original spelling of integer literals. See
+[`ast.hpp`](src/luca/ast.hpp) for the node types.
+
+Invalid syntax throws `luca::parse_error`; invalid source bytes throw
+`luca::lexer_error`. Both provide an `offset()` in bytes and derive from
+`luca::diagnostic_error`. Render either error using the original source:
+
+```cpp
+try {
+  (void)luca::parse(source);
+} catch (const luca::diagnostic_error& error) {
+  std::cerr << luca::render(error.diag, source, "input.luca");
+}
+```
+
+The rendered line and column are one-based; columns and caret widths count
+bytes, so non-ASCII text may not align with terminal display columns. Control
+bytes other than tabs and CR appear as `?`. Recursive expression nesting,
+such as parentheses and function bodies, is limited to 512 levels; exceeding
+it throws `luca::parse_error`. Flat operator and arrow chains do not count
+toward that limit. Parsing checks syntax only, not name binding, types,
+recursion, or proofs.
 
 ## Build tools
 

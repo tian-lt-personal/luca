@@ -1,10 +1,12 @@
 (*
- * LUCA CIC prototype syntax; parser not implemented yet.
+ * LUCA CIC prototype syntax.
  *
  * - Source: UTF-8 without a BOM; only comments may contain non-ASCII text.
  *   Whitespace and line comments are discarded; // takes precedence over /.
  *   Use the longest token.
  * - Names: Keywords are reserved; _ is an ordinary name.
+ * - Declarations: Functions, theorems, and tests end in `.`; an inductive
+ *   ends with `}`. Constructors and match branches end in `;`.
  * - Precedence, highest first (with associativity):
  *   application (...)  left
  *   prefix + -         right
@@ -32,21 +34,21 @@ identifier      = ( letter | "_" ), { letter | digit | "_" } ;
 letter          = ? ASCII A-Z or a-z ? ;
 digit           = ? ASCII 0-9 ? ;
 integer_literal = digit, { digit } ;
-punctuation     = "(" | ")" | "{" | "}" | ":" | "," | ";" | "=" | "->" | "=>"
+punctuation     = "(" | ")" | "{" | "}" | ":" | "," | ";" | "." | "=" | "->" | "=>"
                 | "+" | "-" | "*" | "/" | "%" ;
 whitespace      = ? ASCII space, horizontal tab, CR, or LF ? ;
 line_comment    = "//", { ? Unicode scalar except LF ? } ;
 
 (* Parsing *)
-program       = { declaration }, ? end of input ? ;
-declaration   = "inductive", identifier, [ "(", binder_seq, ")" ], ":", expression,
-                "{", { constructor }, "}"
+program       = { dcl }, ? end of input ? ;
+dcl           = "inductive", identifier, [ "(", binder_seq, ")" ], ":", expression,
+                "{", { ctor }, "}"
               | "function", identifier, "(", [ binder_seq ], ")", "->", expression,
-                [ "decreases", identifier ], "=", expression, ";"
+                [ "decreases", identifier ], "=", expression, "."
               | "theorem", identifier, "(", [ binder_seq ], ")", ":", expression,
-                [ "decreases", identifier ], "=", expression, ";"
-              | "test", identifier, "=", expression, ";" ;
-constructor   = identifier, [ "(", binder_seq, ")" ], ":", expression, ";" ;
+                [ "decreases", identifier ], "=", expression, "."
+              | "test", identifier, "=", expression, "." ;
+ctor          = identifier, [ "(", binder_seq, ")" ], ":", expression, ";" ;
 binder_seq    = binder, { ",", binder } ;
 binder        = identifier, ":", expression ;
 name_seq      = identifier, { ",", identifier } ;
@@ -79,28 +81,28 @@ function negate(b: Bool) -> Bool =
   match b return Bool {
     BFalse => BTrue;
     BTrue => BFalse;
-  };
+  }.
 
-function increment(n: Nat) -> Nat = n + 1;
+function increment(n: Nat) -> Nat = n + 1.
 
 function flip(n: Nat, xs: Vec(Bool, n)) -> Vec(Bool, n) decreases xs =
   match xs as ys in Vec(k) return Vec(Bool, k) {
     Nil => Nil(Bool);
     Cons(m, b, tail) => Cons(Bool, m, negate(b), flip(m, tail));
-  };
+  }.
 
 theorem flip_nil() : Eq(Vec(Bool, Zero), flip(Zero, Nil(Bool)), Nil(Bool)) =
-  refl(Vec(Bool, Zero), Nil(Bool));
+  refl(Vec(Bool, Zero), Nil(Bool)).
 
-theorem arithmetic_precedence() : Eq(Int, 2 + 3 * 4, 14) = refl(Int, 14);
-theorem negative_division() : Eq(Int, -7 / 3, -2) = refl(Int, -2);
-theorem natural_subtraction() : Eq(Nat, 2 - 3, 0) = refl(Nat, 0);
+theorem arithmetic_precedence() : Eq(Int, 2 + 3 * 4, 14) = refl(Int, 14).
+theorem negative_division() : Eq(Int, -7 / 3, -2) = refl(Int, -2).
+theorem natural_subtraction() : Eq(Nat, 2 - 3, 0) = refl(Nat, 0).
 
-test negate_false_is_true = negate(BFalse);
+test negate_false_is_true = negate(BFalse).
 
 test flip_true =
   match flip(Succ(Zero), Cons(Bool, Zero, BTrue, Nil(Bool))) return Bool {
     Nil => BFalse;
     Cons(m, b, tail) => negate(b);
-  };
+  }.
 *)
