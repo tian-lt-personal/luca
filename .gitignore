@@ -1,3 +1,5 @@
 b_/
 build/
 Testing/
+/src/luca/lexer.cpp
+/src/luca/lexer.d

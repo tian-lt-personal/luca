@@ -125,33 +125,25 @@ it throws `luca::parse_error`. Flat operator and arrow chains do not count
 toward that limit. Parsing checks syntax only, not name binding, types,
 recursion, or proofs.
 
-## Build tools
+## Build
 
-A Linux x86-64 re2c executable and CMake integration are available under
-[`tools/re2c`](tools/re2c/README.md).
+Install CMake 3.21 or later, a C++23 compiler, and vcpkg. Set `VCPKG_ROOT` to
+the vcpkg installation directory. On Windows, install Visual Studio with the
+C++ workload and Windows SDK.
 
-The C++ core skeleton requires CMake 3.20 or later, a C++23 compiler, and
-vcpkg. The development script requires CMake 3.21 or later. With vcpkg at
-`~/r/vcpkg`, configure, build, and run its tests with:
+From the repository root, configure, build, and run tests:
 
-```sh
-export VCPKG_ROOT="$HOME/r/vcpkg"
-cd src
-./dev.sh test
-```
+| Platform | Command |
+| --- | --- |
+| Linux | `./src/dev.sh test` |
+| Windows (PowerShell) | `powershell -ExecutionPolicy Bypass -File .\src\dev.ps1 test` |
 
-Use `./dev.sh build` to configure and build without running tests. The `test`
-command enables tests, configures and builds before running them. Add `--ship`
-to either command for a separate Release build, for example `./dev.sh test --ship`.
-Use `./dev.sh format` to format C and C++ files under `src` with the bundled
-[clang-format](tools/clang-format/README.md). It excludes build output and
-re2c `.re` files, whose grammar clang-format can change.
+Both scripts accept `build` to build without running tests and `format` to
+format C and C++ files. Add `--ship` to `build` or `test` for a Release build.
+Formatting skips build output and re2c files; Linux uses the bundled
+[clang-format](tools/clang-format/README.md), while Windows requires
+`clang-format.exe` on `PATH`.
 
-vcpkg may download packages and build tools during configuration. Set
-`BUILD_TESTING=OFF` at configuration time to build the core without the
-GoogleTest dependency.
-
-GitHub Actions runs Release tests with GCC and Clang on pushes and pull requests
-to `master`. Changes only under `research/` pass both checks without a build.
-To enforce the gate, require the `Test (GCC)` and `Test (Clang)` checks in the
-branch protection rules for `master`.
+Bundled [re2c](tools/re2c/README.md) executables are selected automatically
+on Linux x86-64 and Windows x64. CI tests Release builds with GCC, Clang, and
+MSVC.
