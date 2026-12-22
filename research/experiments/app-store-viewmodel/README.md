@@ -2,7 +2,7 @@
 
 This experiment models one selected app in an App Store-style product page.
 Its pure core turns app metadata, install state and UI or installer events into
-a view and commands. It explores the [proposed CIC-oriented language](../../cic-language-design.md);
+a view and commands. It explores the [proposed CIC-oriented language](../../0004-cic-language-design.md);
 it is not a production app or a complete LUCA compiler.
 
 The [example LUCA source](example.luca) demonstrates inductive types with
@@ -173,4 +173,4 @@ or handling of external command failure beyond the modeled events. Those need
 semantics and contracts before the proof can support claims about a real app.
 The compiler's Rocq translation, C++ representation, proof erasure, emitted
 text and runtime remain part of the compiler-correctness obligation described
-in the [language proposal](../../cic-language-design.md#the-compilers-correctness-obligation).
+in the [language proposal](../../0004-cic-language-design.md#the-compilers-correctness-obligation).

@@ -6,9 +6,9 @@ The current prototype syntax is in [luca.ebnf](../src/luca.ebnf). This older
 proposal and its experiments retain the earlier `fn` spelling and explicit
 match motives; the current grammar permits an omitted motive. Later
 investigations cover
-[syntax, IR and Rocq checking](cic-syntax-ir-rocq.md) and
-[structural recursion](cic-structural-recursion.md); the current arithmetic
-proposal is described in [CIC arithmetic](cic-arithmetic.md).
+[syntax, IR and Rocq checking](0005-cic-syntax-ir-rocq.md) and
+[structural recursion](0006-cic-structural-recursion.md); the current arithmetic
+proposal is described in [CIC arithmetic](0007-cic-arithmetic.md).
 
 This is a proposal; the lexer and surface parser follow the current EBNF,
 but the language's semantics are not implemented. It targets a small, pure,
@@ -344,5 +344,5 @@ be lowered safely in the first implementation.
   verified-erasure research.
 - [CertiRocq](https://github.com/CertiRocq/certirocq), as a reference for
   verified compilation from Rocq; it does not verify LUCA's C++ backend.
-- Existing project research: [implementation stack](language-implementation-stack.md)
-  and [OCaml/Rocq investigation](ocaml-rocq-first-stage.md).
+- Existing project research: [implementation stack](0001-language-implementation-stack.md)
+  and [OCaml/Rocq investigation](0003-ocaml-rocq-first-stage.md).

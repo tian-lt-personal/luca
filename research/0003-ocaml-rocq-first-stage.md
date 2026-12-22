@@ -9,7 +9,7 @@ centered on a dependently typed core and Rocq, provided the contributors are
 comfortable maintaining OCaml. Algebraic variants and pattern matching fit
 compiler passes, and the Rocq implementation and OCaml ecosystem offer a
 potential path to deeper integration. This is a provisional preference over
-the [C# proposal](dotnet-csharp-first-stage.md), not evidence that OCaml will
+the [C# proposal](0002-dotnet-csharp-first-stage.md), not evidence that OCaml will
 deliver the prototype faster. Neither language's indexed-vector compiler has
 been built or benchmarked here.
 
@@ -150,7 +150,7 @@ equality for dependent terms.
    foreign C++ contracts as proved: expose them as assumptions or reject them
    in an assumption-free mode. Bind the result to the generated executable and
    its inputs. Retain the representation, index-erasure and runtime limitations
-   in the [C# investigation](dotnet-csharp-first-stage.md#milestones-and-acceptance-tests).
+   in the [C# investigation](0002-dotnet-csharp-first-stage.md#milestones-and-acceptance-tests).
 
 On the tested switch, the Boolean pipeline passed with both Clang and GCC.
 The wrong proof and incorrect shared definition failed Rocq, an indirect

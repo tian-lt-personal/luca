@@ -2,7 +2,7 @@
 
 Research date: 2026-12-20. These are prototype findings, not an implemented
 LUCA compiler. The current syntax proposal is [luca.ebnf](../src/luca.ebnf).
-The earlier [language proposal](cic-language-design.md) and experiment sources
+The earlier [language proposal](0004-cic-language-design.md) and experiment sources
 use `fn`; the current grammar uses `function`. LUCA source comments use `//`;
 comments in the EBNF file itself use `(* ... *)`.
 The grammar now permits omitted constructor results and match motives; their
@@ -83,7 +83,7 @@ specific observations.
 
 The current arithmetic proposal adds type-directed selection between `Nat` and
 `Int` operations. The probe did not implement that selection; its requirements
-and Rocq mappings are recorded in [CIC arithmetic](cic-arithmetic.md). The
+and Rocq mappings are recorded in [CIC arithmetic](0007-cic-arithmetic.md). The
 earlier vector snapshot defined its own `Nat`; the current proposal uses the
 designated prelude `Nat` for arithmetic.
 
@@ -190,7 +190,7 @@ C++ additionally requires a representation and compiler-correctness argument,
 including proof erasure, observable indices, runtime behavior and resource
 assumptions. Runtime tests and finite differential comparisons provide useful
 evidence, but do not establish those general correspondences. See the
-[compiler correctness discussion](cic-language-design.md#the-compilers-correctness-obligation).
+[compiler correctness discussion](0004-cic-language-design.md#the-compilers-correctness-obligation).
 
 ## Reproducing the Rocq probes
 
@@ -200,4 +200,4 @@ with `Fail` are expected to be rejected; compilation fails if Rocq accepts
 them. These small probes do not reproduce the unretained translator.
 
 For the structural recursion experiments and recommendation, see
-[Structural recursion and `decreases`](cic-structural-recursion.md).
+[Structural recursion and `decreases`](0006-cic-structural-recursion.md).

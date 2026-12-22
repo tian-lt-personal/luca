@@ -1,6 +1,6 @@
 # Parsed finite-source experiment
 
-See the [experimental report](../../parsed-source-e2e.md) for findings,
+See the [experimental report](../../0010-parsed-source-e2e.md) for findings,
 limitations and next steps. These files are research artifacts, not a production
 compiler or a general verification gate.
 

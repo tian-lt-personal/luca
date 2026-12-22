@@ -3,7 +3,7 @@
 Research against Rocq 9.3.1, with the project's current [grammar](../src/luca.ebnf)
 and existing arithmetic proposal as the starting point. This is research, not an
 implemented LUCA-to-Rocq or LUCA-to-C++ translation. The earlier
-[primitive syntax draft](cic-primitives.md) remains a separate proposal.
+[primitive syntax draft](0008-cic-primitives.md) remains a separate proposal.
 
 Rocq's everyday standard types and its kernel primitives are different things.
 The most direct initial mapping for the current language is `Bool` to Rocq
@@ -143,7 +143,7 @@ A source alias for a constructor should lower to the actual Rocq constructor in
 a pattern; merely emitting a Rocq `Definition` alias can be parsed as a binder.
 
 Keep surface syntax and elaborated meaning distinct. The proposed surface AST
-in [cic-primitives.md](cic-primitives.md) preserves primitive-type, Boolean and
+in [0008-cic-primitives.md](0008-cic-primitives.md) preserves primitive-type, Boolean and
 string literal spelling and Boolean patterns; decimal literals remain unbounded
 and type-directed. Elaboration should resolve each operation and constructor to
 one canonical identity, decide `Nat` versus `Int`, validate and decode string

@@ -13,7 +13,7 @@ Rocq must still check that recursive calls satisfy its structural guard.
 
 This is a recommendation, not a rule enforced by the current EBNF: the
 grammar makes `decreases` optional and cannot determine whether a declaration
-is recursive. The earlier [language proposal](cic-language-design.md) also
+is recursive. The earlier [language proposal](0004-cic-language-design.md) also
 recommends the annotation for recursive declarations.
 
 For example, `flip` recurses on the tail of its vector:
@@ -129,4 +129,4 @@ declaration to be rejected. The nonrecursive `Fixpoint` emits the expected
 warning.
 
 For the broader syntax, IR and compiler-correctness findings, see
-[CIC syntax, IR, and Rocq checking](cic-syntax-ir-rocq.md).
+[CIC syntax, IR, and Rocq checking](0005-cic-syntax-ir-rocq.md).

@@ -1,6 +1,6 @@
 # Minimal CIC slice experiment
 
-This is research, not a LUCA compiler. The [language proposal](../../cic-language-design.md)
+This is research, not a LUCA compiler. The [language proposal](../../0004-cic-language-design.md)
 explains the syntax, checking and C++ correctness obligations.
 
 The files have deliberately separate roles:

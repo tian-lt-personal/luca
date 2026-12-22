@@ -31,13 +31,27 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: Check for non-research changes
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null &&
+             git diff --quiet --no-renames "$BASE_SHA" "$GITHUB_SHA" -- . ':(exclude,top)research/**'; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Read vcpkg baseline
+        if: steps.changes.outputs.build == 'true'
         id: vcpkg
         run: |
           baseline=$(jq -er '."builtin-baseline" | select(test("^[0-9a-f]{40}$"))' src/vcpkg.json)
           echo "baseline=$baseline" >> "$GITHUB_OUTPUT"
       - name: Check out vcpkg
+        if: steps.changes.outputs.build == 'true'
         uses: actions/checkout@v5
         with:
           repository: microsoft/vcpkg
@@ -45,6 +59,8 @@ jobs:
           path: vcpkg
           persist-credentials: false
       - name: Bootstrap vcpkg
+        if: steps.changes.outputs.build == 'true'
         run: ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
       - name: Build and test
+        if: steps.changes.outputs.build == 'true'
         run: ./src/dev.sh test --ship
