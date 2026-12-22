@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (${{ matrix.compiler }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: GCC
+            cc: gcc
+            cxx: g++
+          - compiler: Clang
+            cc: clang
+            cxx: clang++
+    env:
+      VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+      CMAKE_GENERATOR: Unix Makefiles
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Read vcpkg baseline
+        id: vcpkg
+        run: |
+          baseline=$(jq -er '."builtin-baseline" | select(test("^[0-9a-f]{40}$"))' src/vcpkg.json)
+          echo "baseline=$baseline" >> "$GITHUB_OUTPUT"
+      - name: Check out vcpkg
+        uses: actions/checkout@v5
+        with:
+          repository: microsoft/vcpkg
+          ref: ${{ steps.vcpkg.outputs.baseline }}
+          path: vcpkg
+          persist-credentials: false
+      - name: Bootstrap vcpkg
+        run: ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
+      - name: Build and test
+        run: ./src/dev.sh test --ship
