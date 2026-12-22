@@ -2,11 +2,11 @@
 
 Research date: 2026-12-19
 
-> Update, 2026-12-20: The [C# first-stage investigation](dotnet-csharp-first-stage.md)
+> Update, 2026-12-20: The [C# first-stage investigation](0002-dotnet-csharp-first-stage.md)
 > recommends .NET/C# for the initial prototype and reports a small integration
 > experiment. The C++ recommendation below is the earlier assessment; C++
 > remains LUCA's intended output language.
-> A later [OCaml investigation](ocaml-rocq-first-stage.md) evaluates a
+> A later [OCaml investigation](0003-ocaml-rocq-first-stage.md) evaluates a
 > functional-language host; the earlier exclusion below is historical.
 
 ## Recommendation

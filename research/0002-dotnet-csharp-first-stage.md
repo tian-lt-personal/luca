@@ -2,7 +2,7 @@
 
 Research date: 2026-12-20
 
-> Follow-up: the [OCaml investigation](ocaml-rocq-first-stage.md) evaluates an
+> Follow-up: the [OCaml investigation](0003-ocaml-rocq-first-stage.md) evaluates an
 > alternative host and provisionally favors it for language-core research,
 > subject to contributor familiarity and a fuller prototype comparison.
 
@@ -12,7 +12,7 @@ Use .NET 10 and C# 14 for a first LUCA prototype. Keep the intended architecture
 LUCA owns the core IR and emits C++; Rocq checks the translated definitions and
 proofs in a separate process. C# is the implementation language for the
 compiler, not the output language or the proof checker. This revises the
-[earlier C++23 host recommendation](language-implementation-stack.md) for the
+[earlier C++23 host recommendation](0001-language-implementation-stack.md) for the
 initial stage; it does not change LUCA's long-term goals.
 
 This is feasible for a narrow vertical slice, not yet demonstrated for LUCA's
@@ -44,7 +44,7 @@ associated with the target framework is [unsupported](https://learn.microsoft.co
 Avoid `LangVersion=latest` because the effective version can vary with the SDK.
 The current [`rocq-lsp` support table](https://github.com/rocq-community/rocq-lsp#-supported-rocq-and-ocaml-versions)
 lists Rocq 9.2 and recommends it; verify an exact patch-level pair in CI before
-depending on it. The [OCaml investigation](ocaml-rocq-first-stage.md) found
+depending on it. The [OCaml investigation](0003-ocaml-rocq-first-stage.md) found
 that the newest Rocq 9.x-tagged GitHub `rocq-lsp` release is for 9.1, so using
 9.2 may require a source or alternative package build. Rocq [9.2.1](https://github.com/rocq-prover/rocq/releases/tag/V9.2.1)
 includes soundness fixes and requires rebuilding earlier compiled libraries.

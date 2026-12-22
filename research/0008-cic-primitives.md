@@ -26,7 +26,7 @@ test literal_true = true;
   not merely two types that happen to look alike. The keywords identify those
   prelude symbols even if the eventual name-resolution rules allow an ordinary
   `Int` or `Bool` identifier to be shadowed. `Nat` and `Int` remain distinct,
-  with the arithmetic in [cic-arithmetic.md](cic-arithmetic.md).
+  with the arithmetic in [0007-cic-arithmetic.md](0007-cic-arithmetic.md).
 - Decimal literals continue to require a uniquely determined `Nat` or `Int`
   from context. A literal is not automatically an `int`; `-42` is unary minus
   applied to the unsigned spelling `42`. There are no implicit conversions.
@@ -118,7 +118,7 @@ does not prove the C++ translation correct.
 | `string`, quoted literals | `Stdlib.String.string`, whose elements are 8-bit `ascii` values. Construct the UTF-8 bytes explicitly, including zero bytes. | Preserve byte lengths and contents, including embedded NUL. Do not use a NUL-terminated constructor for arbitrary values. |
 
 The string entry above uses the inductive library type; the broader
-[comparison](rocq-stdlib-primitives.md) also covers Rocq's distinct primitive
+[comparison](0009-rocq-stdlib-primitives.md) also covers Rocq's distinct primitive
 string type and its limits and assumptions.
 
 The earlier Rocq experiment defines its own `Bool`, so it is not definitionally
@@ -164,4 +164,4 @@ pattern.
 
 For a broader comparison of Rocq's inductive types, machine primitives, and
 the assumptions reported for their libraries, see
-[Leveraging Rocq primitives](rocq-stdlib-primitives.md).
+[Leveraging Rocq primitives](0009-rocq-stdlib-primitives.md).

@@ -199,7 +199,7 @@ elaborator still needs to infer omitted motives and diagnose failures.
 5. **Keep the verification boundary visible.** This controlled experiment
    expects a fixed `Print Assumptions` output. That text comparison is not a
    general assumption-auditing API, particularly for kernel primitives or
-   libraries; see [Rocq primitives research](rocq-stdlib-primitives.md).
+   libraries; see [Rocq primitives research](0009-rocq-stdlib-primitives.md).
    Production results should identify every approved primitive or external
    assumption and never silently turn unsupported LUCA code into an axiom.
 

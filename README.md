@@ -9,11 +9,14 @@ modern C++ itself from its own core intermediate representation (IR).
 This branch is a new design with a lexer and surface AST parser for the
 [prototype grammar](src/luca.ebnf). Name resolution, type checking, Rocq
 integration, and C++ code generation are not implemented.
-The first-stage research evaluates [C#](research/dotnet-csharp-first-stage.md)
-and [OCaml](research/ocaml-rocq-first-stage.md) compiler hosts and includes
+The first-stage research evaluates [C#](research/0002-dotnet-csharp-first-stage.md)
+and [OCaml](research/0003-ocaml-rocq-first-stage.md) compiler hosts and includes
 small integration experiments. A separate
-[language design proposal](research/cic-language-design.md) explores a minimal
+[language design proposal](research/0004-cic-language-design.md) explores a minimal
 CIC-oriented syntax and its Rocq and C++ correctness boundary.
+Research notes in [research/](research/) are numbered in creation order; use
+the next number for a new note. The order of notes first committed together is
+inferred where possible.
 
 ## Direction
 
@@ -149,5 +152,6 @@ vcpkg may download packages and build tools during configuration. Set
 GoogleTest dependency.
 
 GitHub Actions runs Release tests with GCC and Clang on pushes and pull requests
-to `master`. To enforce the gate, require the `Test (GCC)` and `Test (Clang)`
-checks in the branch protection rules for `master`.
+to `master`. Changes only under `research/` pass both checks without a build.
+To enforce the gate, require the `Test (GCC)` and `Test (Clang)` checks in the
+branch protection rules for `master`.
