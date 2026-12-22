@@ -8,6 +8,9 @@ if(NOT RE2C_EXECUTABLE)
   if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND
      _re2c_host_processor MATCHES "^(x86_64|amd64)$")
     set(RE2C_EXECUTABLE "${CMAKE_CURRENT_LIST_DIR}/../tools/linux/x86_64/re2c")
+  elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL "Windows" AND
+         _re2c_host_processor MATCHES "^(x86_64|amd64)$")
+    get_filename_component(RE2C_EXECUTABLE "${CMAKE_CURRENT_LIST_DIR}/../tools/win32/amd64/re2c.exe" ABSOLUTE)
   else()
     message(FATAL_ERROR
       "No bundled re2c for host ${CMAKE_HOST_SYSTEM_NAME}/${CMAKE_HOST_SYSTEM_PROCESSOR}; "
