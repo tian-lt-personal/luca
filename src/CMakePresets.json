@@ -15,6 +15,15 @@
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
       }
+    },
+    {
+      "name": "ship",
+      "displayName": "Release",
+      "inherits": "dev",
+      "binaryDir": "${sourceDir}/b_/ship",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
     }
   ],
   "buildPresets": [
@@ -22,6 +31,11 @@
       "name": "dev",
       "configurePreset": "dev",
       "configuration": "Debug"
+    },
+    {
+      "name": "ship",
+      "configurePreset": "ship",
+      "configuration": "Release"
     }
   ],
   "testPresets": [
@@ -29,6 +43,14 @@
       "name": "dev",
       "configurePreset": "dev",
       "configuration": "Debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "ship",
+      "configurePreset": "ship",
+      "configuration": "Release",
       "output": {
         "outputOnFailure": true
       }

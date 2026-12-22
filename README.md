@@ -138,11 +138,16 @@ cd src
 ```
 
 Use `./dev.sh build` to configure and build without running tests. The `test`
-command also configures and builds before running tests. Use `./dev.sh format`
-to format C and C++ files under `src` with the bundled
+command enables tests, configures and builds before running them. Add `--ship`
+to either command for a separate Release build, for example `./dev.sh test --ship`.
+Use `./dev.sh format` to format C and C++ files under `src` with the bundled
 [clang-format](tools/clang-format/README.md). It excludes build output and
 re2c `.re` files, whose grammar clang-format can change.
 
 vcpkg may download packages and build tools during configuration. Set
 `BUILD_TESTING=OFF` at configuration time to build the core without the
 GoogleTest dependency.
+
+GitHub Actions runs Release tests with GCC and Clang on pushes and pull requests
+to `master`. To enforce the gate, require the `Test (GCC)` and `Test (Clang)`
+checks in the branch protection rules for `master`.

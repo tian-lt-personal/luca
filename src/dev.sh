@@ -2,10 +2,10 @@
 set -euo pipefail
 
 usage() {
-  printf 'Usage: %s {build|test|format}\n' "${0##*/}"
+  printf 'Usage: %s {build|test} [--ship] | format\n' "${0##*/}"
 }
 
-if [[ $# -ne 1 ]]; then
+if [[ $# -lt 1 || $# -gt 2 ]]; then
   usage >&2
   exit 2
 fi
@@ -13,6 +13,10 @@ fi
 case "$1" in
   build|test|format) ;;
   -h|--help)
+    if [[ $# -ne 1 ]]; then
+      usage >&2
+      exit 2
+    fi
     usage
     exit 0
     ;;
@@ -21,6 +25,15 @@ case "$1" in
     exit 2
     ;;
 esac
+
+preset=dev
+if [[ $# -eq 2 ]]; then
+  if [[ $2 != --ship || $1 == format ]]; then
+    usage >&2
+    exit 2
+  fi
+  preset=ship
+fi
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
@@ -33,10 +46,14 @@ case "$1" in
       -exec ../tools/linux/x86_64/clang-format -i --style=file -- {} +
     ;;
   build|test)
-    cmake --preset dev
-    cmake --build --preset dev --parallel
     if [[ $1 == test ]]; then
-      ctest --preset dev --no-tests=error
+      cmake --preset "$preset" -DBUILD_TESTING=ON
+    else
+      cmake --preset "$preset"
+    fi
+    cmake --build --preset "$preset" --parallel
+    if [[ $1 == test ]]; then
+      ctest --preset "$preset" --no-tests=error
     fi
     ;;
 esac
