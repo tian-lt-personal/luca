@@ -1,5 +1,4 @@
 #include <array>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -13,8 +12,6 @@
 
 namespace {
 namespace ir = luca::ir;
-
-ir::module lower(std::string_view source) { return ir::lower(luca::parse(std::string(source))); }
 
 template <class T>
 const T& value(const ir::module& program, ir::term_id id) {
@@ -31,7 +28,8 @@ const ir::inductive& inductive(const ir::module& program, std::size_t index) {
 
 void expect_error(std::string_view source, std::string_view diagnostic, std::string_view at) {
   try {
-    (void)lower(source);
+    auto ast = luca::parse(std::string(source));
+    (void)ir::lower(ast);
     FAIL() << "expected an IR error";
   } catch (const ir::ir_error& error) {
     EXPECT_NE(error.diag.message.find(diagnostic), std::string::npos) << error.diag.message;
@@ -52,7 +50,8 @@ function flip(n: Nat, xs: Vec(Bool, n)) -> Vec(Bool, n) decreases xs =
     Cons(m, b, tail) => Cons(Bool, m, b, flip(m, tail));
   }.
 )";
-  auto program = lower(source);
+  auto ast = luca::parse(std::string(source));
+  auto program = ir::lower(ast);
   EXPECT_EQ(luca::dump(program), R"(mod
 |-dcl[0]: ind name=Vec#g10 univ=?
 | |-param[0]: bnd name=A#l0
@@ -138,7 +137,7 @@ function flip(n: Nat, xs: Vec(Bool, n)) -> Vec(Bool, n) decreases xs =
 }
 
 TEST(Ir, Lower_WithIndexedMatches_ShouldInferMotivesFromExpectedTypesSucc) {
-  auto program = lower(R"(
+  auto ast = luca::parse(R"(
 inductive Vec(A: Type) : (n: Nat) -> Type {
   Nil : Vec(A, Zero);
   Cons(n: Nat, head: A, tail: Vec(A, n)) : Vec(A, Succ(n));
@@ -151,6 +150,7 @@ theorem same(n: Nat, v: Vec(Bool, n)) : Eq(Vec(Bool, n), v, v) =
     Cons(m, b, tail) => refl(Vec(Bool, Succ(m)), Cons(Bool, m, b, tail));
   }.
 )");
+  auto program = ir::lower(ast);
   const auto& match = value<ir::case_expr>(program, definition(program, 1).body);
   EXPECT_EQ(match.return_motive.origin, ir::motive_origin::inferred);
   ASSERT_TRUE(match.return_motive.result);
@@ -166,10 +166,11 @@ theorem same(n: Nat, v: Vec(Bool, n)) : Eq(Vec(Bool, n), v, v) =
 }
 
 TEST(Ir, Lower_WithLambdaAndLet_ShouldPropagateExpectedTypesSucc) {
-  auto program = lower(R"(
+  auto ast = luca::parse(R"(
 function f() -> Bool -> Bool =
   function (b: Bool) => let x: Bool = b in match x { BFalse => BFalse; BTrue => BTrue; }.
 )");
+  auto program = ir::lower(ast);
   EXPECT_EQ(luca::dump(program),
             "mod\n"
             "`-dcl[0]: func name=f#g10 univ=? vis=transparent\n"
@@ -197,10 +198,11 @@ function f() -> Bool -> Bool =
 }
 
 TEST(Ir, Lower_WithRepeatedIndices_ShouldLeaveMotiveUnresolvedSucc) {
-  auto program = lower(R"(
+  auto ast = luca::parse(R"(
 inductive Pair : (x: Nat) -> (y: Nat) -> Type { Make : Pair(Zero, Zero); }.
 function f(n: Nat, p: Pair(n, n)) -> Bool = match p { Make => BTrue; }.
 )");
+  auto program = ir::lower(ast);
   EXPECT_EQ(luca::dump(program), R"(mod
 |-dcl[0]: ind name=Pair#g10 univ=?
 | |-idx[0]: bnd name=x#l0
@@ -242,13 +244,14 @@ function f(n: Nat, p: Pair(n, n)) -> Bool = match p { Make => BTrue; }.
 }
 
 TEST(Ir, Lower_WithDependentIndicesAndFields_ShouldInstantiateTypesInScopeSucc) {
-  auto program = lower(R"(
+  auto ast = luca::parse(R"(
 inductive D(A: Type) : (x: A) -> (y: A) -> Type {
   C(x: A, y: A, proof: Eq(A, x, y)) : D(A, x, y);
 }.
 function f(n: Nat, v: D(Nat, n, n)) -> Nat =
   match v as subject in D(a, b) return Nat { C(first, second, proof) => first; }.
 )");
+  auto program = ir::lower(ast);
   const auto& match = value<ir::case_expr>(program, definition(program, 1).body);
   ASSERT_EQ(match.return_motive.indices.size(), 2);
   for (auto index : match.return_motive.indices) {
@@ -270,19 +273,21 @@ function f(n: Nat, v: D(Nat, n, n)) -> Nat =
 }
 
 TEST(Ir, Lower_WithUnsupportedFieldType_ShouldLeaveTypeUnresolvedSucc) {
-  auto program = lower(R"(
+  auto ast = luca::parse(R"(
 inductive Wrap(A: Type) : Type { WrapFn(f: A -> A); }.
 function f(w: Wrap(Bool)) -> Bool = match w { WrapFn(g) => BTrue; }.
 )");
+  auto program = ir::lower(ast);
   const auto& match = value<ir::case_expr>(program, definition(program, 1).body);
   EXPECT_FALSE(program.get(match.branches[0].fields[0]).type);
 }
 
 TEST(Ir, Lower_WithUniverseDependentField_ShouldLeaveTypeUnresolvedSucc) {
-  auto program = lower(R"(
+  auto ast = luca::parse(R"(
 inductive Box : Type { Pack(A: Type, x: A); }.
 function f(b: Box) -> Bool = match b { Pack(A, x) => BTrue; }.
 )");
+  auto program = ir::lower(ast);
   const auto& match = value<ir::case_expr>(program, definition(program, 1).body);
   const auto& fields = match.branches[0].fields;
   ASSERT_EQ(fields.size(), 2);
@@ -292,10 +297,11 @@ function f(b: Box) -> Bool = match b { Pack(A, x) => BTrue; }.
 }
 
 TEST(Ir, Lower_WithConstructorsProductsAndLambdas_ShouldNormalizeStructureSucc) {
-  auto program = lower(R"(
+  auto ast = luca::parse(R"(
 inductive Maybe(A: Type) : Type { None; Some(value: A); }.
 function identity(A: Type) -> (x: A) -> A = function (x: A) => x.
 )");
+  auto program = ir::lower(ast);
   EXPECT_EQ(luca::dump(program),
             "mod\n"
             "|-dcl[0]: ind name=Maybe#g10 univ=?\n"
@@ -326,10 +332,11 @@ function identity(A: Type) -> (x: A) -> A = function (x: A) => x.
 }
 
 TEST(Ir, Lower_WithShadowingAndLets_ShouldRespectScopesSucc) {
-  auto program = lower(R"(
+  auto ast = luca::parse(R"(
 function shadow(x: Bool) -> Bool =
   let y: Bool = x in (function (x: Bool) => let y: Bool = x in y)(y).
 )");
+  auto program = ir::lower(ast);
   EXPECT_EQ(luca::dump(program),
             "mod\n"
             "`-dcl[0]: func name=shadow#g10 univ=? vis=transparent\n"
@@ -353,11 +360,12 @@ function shadow(x: Bool) -> Bool =
 }
 
 TEST(Ir, Lower_WithOmittedMotiveArithmeticAndTest_ShouldPreserveRolesAndInferMotiveSucc) {
-  auto program = lower(R"(
+  auto ast = luca::parse(R"(
 function calc(n: Nat) -> Nat = n + 000000000000000000000000000000000001.
 theorem example() : Eq(Int, -7 / 3, -2) = refl(Int, -2).
 test test_bool = match BTrue { BFalse => BFalse; BTrue => BTrue; }.
 )");
+  auto program = ir::lower(ast);
   const auto& calc = definition(program, 0);
   const auto& sum = value<ir::arithmetic>(program, calc.body);
   EXPECT_EQ(sum.op, ir::arithmetic_op::add);
@@ -381,13 +389,14 @@ test test_bool = match BTrue { BFalse => BFalse; BTrue => BTrue; }.
 }
 
 TEST(Ir, Lower_WithNumericContexts_ShouldResolveTypesAndLeaveAmbiguitiesSucc) {
-  auto program = lower(R"(
+  auto ast = luca::parse(R"(
 function inc(n: Nat) -> Nat = n + (1 * 2).
 function quotient() -> Int = -7 / 3.
 function call() -> Nat = inc(123).
 theorem arithmetic() : Eq(Int, -7 / 3, -2) = refl(Int, -2).
 test ambiguous = 1 + 2.
 )");
+  auto program = ir::lower(ast);
   const auto& sum = value<ir::arithmetic>(program, definition(program, 0).body);
   EXPECT_EQ(sum.type, ir::numeric_type::nat);
   const auto& multiply = value<ir::arithmetic>(program, sum.operands[1]);
@@ -418,18 +427,20 @@ TEST(Ir, Lower_WithNumericOperators_ShouldResolveNatAndIntSucc) {
                             "  |-res: glob name=" + global + " inst=?\n" + "  `-body: arith op=" + std::string(op) +
                             " num=" + type + "\n" + "    |-arg[0]: loc name=n#l0\n" +
                             "    `-arg[1]: int val=1 num=" + type + "\n";
-      EXPECT_EQ(luca::dump(lower(source)), expected);
+      auto ast = luca::parse(source);
+      EXPECT_EQ(luca::dump(ir::lower(ast)), expected);
     }
   }
 }
 
 TEST(Ir, Lower_WithAppliedDeclarations_ShouldSynthesizeMatchFamiliesSucc) {
-  auto program = lower(R"(
+  auto ast = luca::parse(R"(
 inductive Maybe(A: Type) : Type { None; Some(value: A); }.
 function identity(A: Type, x: A) -> A = x.
 test from_constructor = match Some(Bool, BTrue) { None => BFalse; Some(x) => x; }.
 test from_function = match identity(Bool, BTrue) { BFalse => BFalse; BTrue => BTrue; }.
 )");
+  auto program = ir::lower(ast);
   const auto& constructor_match = value<ir::case_expr>(program, definition(program, 2).body);
   ASSERT_TRUE(constructor_match.parameters);
   ASSERT_EQ(constructor_match.parameters->size(), 1);
@@ -445,11 +456,12 @@ test from_function = match identity(Bool, BTrue) { BFalse => BFalse; BTrue => BT
 }
 
 TEST(Ir, Lower_WithPreludeAndEmptyMatches_ShouldResolveFamiliesSucc) {
-  auto program = lower(R"(
+  auto ast = luca::parse(R"(
 inductive Empty : Prop {}.
 function absurd(e: Empty) -> Bool = match e {}.
 function nat_case(n: Nat) -> Bool = match n { Zero => BTrue; Succ(p) => BFalse; }.
 )");
+  auto program = ir::lower(ast);
   const auto& empty = inductive(program, 0);
   const auto& match = value<ir::case_expr>(program, definition(program, 1).body);
   EXPECT_EQ(match.family, empty.id);
@@ -492,7 +504,8 @@ inductive I : Type {
 }
 
 TEST(Ir, Lower_WithInvalidTheoremAndTest_ShouldReturnUncheckedCandidateSucc) {
-  auto program = lower("theorem bogus() : Bool = BTrue. test wrong = Zero.");
+  auto ast = luca::parse("theorem bogus() : Bool = BTrue. test wrong = Zero.");
+  auto program = ir::lower(ast);
   EXPECT_EQ(luca::dump(program),
             "mod\n"
             "|-dcl[0]: thm name=bogus#g10 univ=? vis=transparent\n"
@@ -505,15 +518,41 @@ TEST(Ir, Lower_WithInvalidTheoremAndTest_ShouldReturnUncheckedCandidateSucc) {
   EXPECT_FALSE(program.get(definition(program, 1).body).type);
 }
 
-TEST(Ir, Move_WithModuleAndExpiredAst_ShouldPreserveOwnedDataAndIdsSucc) {
-  auto original = lower("function f(x: Bool) -> Bool = x.");
+TEST(Ir, Lower_WithParsedProgram_ShouldBorrowSourceStorageSucc) {
+  for (std::string_view source : std::array{"", "test t=BTrue.", "function identity(value: Bool) -> Bool = value."}) {
+    SCOPED_TRACE(source);
+    auto program = luca::parse(std::string(source));
+    const auto ast_source = luca::ast::source_text(program);
+    {
+      auto first = ir::lower(program);
+      auto second = ir::lower(program);
+      EXPECT_EQ(first.source(), source);
+      EXPECT_EQ(first.source().data(), ast_source.data());
+      EXPECT_EQ(second.source().data(), ast_source.data());
+    }
+    EXPECT_EQ(luca::ast::source_text(program), source);
+  }
+}
+
+TEST(Ir, Move_WithLiveAst_ShouldPreserveBorrowedSourceAndIdsSucc) {
+  constexpr std::string_view source = "function f(x: Bool) -> Bool = x.";
+  auto ast = luca::parse(std::string(source));
+  auto original = ir::lower(ast);
   auto id = definition(original, 0).body;
   auto local = value<ir::local_ref>(original, id).id;
   auto moved = std::move(original);
   EXPECT_EQ(moved.get(local).name, "x");
-  EXPECT_EQ(moved.source(), "function f(x: Bool) -> Bool = x.");
+  EXPECT_EQ(moved.source(), source);
+  EXPECT_EQ(moved.source().data(), luca::ast::source_text(ast).data());
   EXPECT_EQ(value<ir::local_ref>(moved, id).id, local);
   EXPECT_THROW((void)moved.get(ir::term_id{moved.term_count()}), std::out_of_range);
+
+  auto other_ast = luca::parse("test t=BTrue.");
+  auto assigned = ir::lower(other_ast);
+  assigned = std::move(moved);
+  EXPECT_EQ(assigned.source(), source);
+  EXPECT_EQ(assigned.source().data(), luca::ast::source_text(ast).data());
+  EXPECT_EQ(value<ir::local_ref>(assigned, id).id, local);
 }
 
 TEST(Ir, Lower_WithLongFlatExpression_ShouldRejectExcessiveNestingFail) {
@@ -521,7 +560,8 @@ TEST(Ir, Lower_WithLongFlatExpression_ShouldRejectExcessiveNestingFail) {
   for (int i = 0; i != 2000; ++i) source += " + BTrue";
   source += '.';
   try {
-    (void)lower(source);
+    auto ast = luca::parse(source);
+    (void)ir::lower(ast);
     FAIL() << "expected an IR nesting error";
   } catch (const ir::ir_error& error) {
     EXPECT_EQ(error.diag.message, "IR expression nesting limit exceeded");

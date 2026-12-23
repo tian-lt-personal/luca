@@ -176,8 +176,9 @@ namespace detail {
 class builder;
 }
 
-// The module owns its source and immutable nodes. IDs survive moving the module.
-// Reacquire references and source views after a move.
+// The module borrows the AST's source. The AST must outlive the module and
+// must not be moved or assigned while the module uses its source.
+// IDs survive moving the module; reacquire node references after a move.
 class module {
  public:
   module(module&&) = default;
@@ -197,9 +198,9 @@ class module {
 
  private:
   friend class detail::builder;
-  explicit module(std::string source) : source_(std::move(source)) {}
+  explicit module(std::string_view source) : source_(source) {}
 
-  std::string source_;
+  std::string_view source_;
   std::vector<term> terms_;
   std::vector<local> locals_;
   std::vector<global> globals_;

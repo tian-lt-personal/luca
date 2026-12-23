@@ -60,8 +60,8 @@ test t = match x as y in Vec(k) return Type { Nil => 0003; Cons(m, b, tail) => -
 }
 
 TEST(Dump, Dump_WithEmptyCaseAndInferredMotive_ShouldPrintIrTreeSucc) {
-  const auto program =
-      luca::ir::lower(luca::parse("inductive Empty : Prop {}. function absurd(e: Empty) -> Bool = match e {}."));
+  const auto ast = luca::parse("inductive Empty : Prop {}. function absurd(e: Empty) -> Bool = match e {}.");
+  const auto program = luca::ir::lower(ast);
   EXPECT_EQ(luca::dump(program),
             "mod\n"
             "|-dcl[0]: ind name=Empty#g10 univ=?\n"
@@ -79,8 +79,9 @@ TEST(Dump, Dump_WithEmptyCaseAndInferredMotive_ShouldPrintIrTreeSucc) {
 }
 
 TEST(Dump, Dump_WithExplicitMotiveAndUnresolvedNumericType_ShouldShowMetadataSucc) {
-  const auto explicit_match = luca::ir::lower(
-      luca::parse("function f(b: Bool) -> Bool = match b as z return Bool { BFalse => BTrue; BTrue => BFalse; }."));
+  const auto match_ast =
+      luca::parse("function f(b: Bool) -> Bool = match b as z return Bool { BFalse => BTrue; BTrue => BFalse; }.");
+  const auto explicit_match = luca::ir::lower(match_ast);
   EXPECT_EQ(luca::dump(explicit_match),
             "mod\n"
             "`-dcl[0]: func name=f#g10 univ=? vis=transparent\n"
@@ -97,7 +98,8 @@ TEST(Dump, Dump_WithExplicitMotiveAndUnresolvedNumericType_ShouldShowMetadataSuc
             "    | `-body: glob name=BTrue#g6 inst=?\n"
             "    `-br[1]: br ctor=BTrue#g6\n"
             "      `-body: glob name=BFalse#g5 inst=?\n");
-  EXPECT_EQ(luca::dump(luca::ir::lower(luca::parse("test t = 1 + 2."))),
+  const auto numeric_ast = luca::parse("test t = 1 + 2.");
+  EXPECT_EQ(luca::dump(luca::ir::lower(numeric_ast)),
             "mod\n"
             "`-dcl[0]: test name=t#g10 univ=? vis=transparent\n"
             "  |-res: glob name=Bool#g4 inst=?\n"
@@ -120,10 +122,10 @@ TEST(Dump, Dump_WithUnknownOperator_ShouldShowPlaceholderSucc) {
 
 TEST(Dump, Dump_WithMovedRoots_ShouldPreserveOutputSucc) {
   auto original_ast = luca::parse("function f(x: Bool) -> Bool = x.");
-  auto original_ir = luca::ir::lower(original_ast);
   auto ast_dump = luca::dump(original_ast);
-  auto ir_dump = luca::dump(original_ir);
   auto moved_ast = std::move(original_ast);
+  auto original_ir = luca::ir::lower(moved_ast);
+  auto ir_dump = luca::dump(original_ir);
   auto moved_ir = std::move(original_ir);
   EXPECT_EQ(luca::dump(moved_ast), ast_dump);
   EXPECT_EQ(luca::dump(moved_ir), ir_dump);

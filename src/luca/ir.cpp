@@ -44,7 +44,7 @@ namespace detail {
 
 class builder {
  public:
-  explicit builder(const ast::program& source) : source_(source), result_(std::string(ast::source_text(source))) {
+  explicit builder(const ast::program& source) : source_(source), result_(ast::source_text(source)) {
     nat_ = primitive("Nat", builtin::nat);
     auto zero = primitive("Zero", builtin::zero, nat_);
     auto succ = primitive("Succ", builtin::succ, nat_);
