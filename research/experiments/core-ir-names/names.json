@@ -1,0 +1,994 @@
+[
+  {
+    "id": "g0",
+    "role": "inductive",
+    "source": "N",
+    "rocq": "N",
+    "cpp": "N",
+    "synthetic": false
+  },
+  {
+    "id": "g1",
+    "role": "ctor",
+    "source": "Z",
+    "rocq": "Z",
+    "cpp": "Z",
+    "synthetic": false
+  },
+  {
+    "id": "g2",
+    "role": "ctor",
+    "source": "S",
+    "rocq": "S",
+    "cpp": "S",
+    "synthetic": false
+  },
+  {
+    "id": "g3",
+    "role": "inductive",
+    "source": "Bit",
+    "rocq": "Bit",
+    "cpp": "Bit",
+    "synthetic": false
+  },
+  {
+    "id": "g4",
+    "role": "ctor",
+    "source": "Off",
+    "rocq": "Off",
+    "cpp": "Off",
+    "synthetic": false
+  },
+  {
+    "id": "g5",
+    "role": "ctor",
+    "source": "On",
+    "rocq": "On",
+    "cpp": "On",
+    "synthetic": false
+  },
+  {
+    "id": "g6",
+    "role": "inductive",
+    "source": "Vec",
+    "rocq": "Vec",
+    "cpp": "Vec",
+    "synthetic": false
+  },
+  {
+    "id": "g7",
+    "role": "ctor",
+    "source": "Nil",
+    "rocq": "Nil",
+    "cpp": "Nil",
+    "synthetic": false
+  },
+  {
+    "id": "g8",
+    "role": "ctor",
+    "source": "Cons",
+    "rocq": "Cons",
+    "cpp": "Cons",
+    "synthetic": false
+  },
+  {
+    "id": "g9",
+    "role": "function",
+    "source": "negate",
+    "rocq": "negate",
+    "cpp": "negate",
+    "synthetic": false
+  },
+  {
+    "id": "g10",
+    "role": "function",
+    "source": "flip",
+    "rocq": "flip",
+    "cpp": "flip",
+    "synthetic": false
+  },
+  {
+    "id": "g11",
+    "role": "function",
+    "source": "exposed_index",
+    "rocq": "exposed_index",
+    "cpp": "exposed_index",
+    "synthetic": false
+  },
+  {
+    "id": "g12",
+    "role": "theorem",
+    "source": "flip_nil",
+    "rocq": "flip_nil",
+    "cpp": "flip_nil",
+    "synthetic": false
+  },
+  {
+    "id": "g13",
+    "role": "theorem",
+    "source": "flip_cons",
+    "rocq": "flip_cons",
+    "cpp": "flip_cons",
+    "synthetic": false
+  },
+  {
+    "id": "g14",
+    "role": "theorem",
+    "source": "flip_twice",
+    "rocq": "flip_twice",
+    "cpp": "flip_twice",
+    "synthetic": false
+  },
+  {
+    "id": "g15",
+    "role": "function",
+    "source": "class",
+    "rocq": "class",
+    "cpp": "class_luca_1",
+    "synthetic": false
+  },
+  {
+    "id": "g16",
+    "role": "test",
+    "source": "flip_on",
+    "rocq": "flip_on",
+    "cpp": "flip_on",
+    "synthetic": false
+  },
+  {
+    "id": "g17",
+    "role": "test",
+    "source": "index_observed",
+    "rocq": "index_observed",
+    "cpp": "index_observed",
+    "synthetic": false
+  },
+  {
+    "id": "g18",
+    "role": "function",
+    "source": "class_luca",
+    "rocq": "class_luca",
+    "cpp": "class_luca",
+    "synthetic": false
+  },
+  {
+    "id": "g19",
+    "role": "function",
+    "source": "call_class",
+    "rocq": "call_class",
+    "cpp": "call_class",
+    "synthetic": false
+  },
+  {
+    "id": "g20",
+    "role": "function",
+    "source": "fix_luca",
+    "rocq": "fix_luca",
+    "cpp": "fix_luca",
+    "synthetic": false
+  },
+  {
+    "id": "g21",
+    "role": "function",
+    "source": "fix",
+    "rocq": "fix_luca_1",
+    "cpp": "fix",
+    "synthetic": false
+  },
+  {
+    "id": "g22",
+    "role": "function",
+    "source": "cofix_luca",
+    "rocq": "cofix_luca",
+    "cpp": "cofix_luca",
+    "synthetic": false
+  },
+  {
+    "id": "g23",
+    "role": "function",
+    "source": "cofix",
+    "rocq": "cofix_luca_1",
+    "cpp": "cofix",
+    "synthetic": false
+  },
+  {
+    "id": "g24",
+    "role": "function",
+    "source": "EOF",
+    "rocq": "EOF",
+    "cpp": "EOF_luca",
+    "synthetic": false
+  },
+  {
+    "id": "g25",
+    "role": "function",
+    "source": "Value",
+    "rocq": "Value",
+    "cpp": "Value",
+    "synthetic": false
+  },
+  {
+    "id": "g26",
+    "role": "function",
+    "source": "main",
+    "rocq": "main",
+    "cpp": "main",
+    "synthetic": false
+  },
+  {
+    "id": "g27",
+    "role": "function",
+    "source": "two__under",
+    "rocq": "two__under",
+    "cpp": "luca_two_under",
+    "synthetic": false
+  },
+  {
+    "id": "g28",
+    "role": "function",
+    "source": "_entry",
+    "rocq": "_entry",
+    "cpp": "_entry",
+    "synthetic": false
+  },
+  {
+    "id": "g29",
+    "role": "function",
+    "source": "matched",
+    "rocq": "matched",
+    "cpp": "matched",
+    "synthetic": false
+  },
+  {
+    "id": "g30",
+    "role": "function",
+    "source": "luca_match",
+    "rocq": "luca_match",
+    "cpp": "luca_match",
+    "synthetic": false
+  },
+  {
+    "id": "g31",
+    "role": "function",
+    "source": "bool",
+    "rocq": "bool",
+    "cpp": "bool_luca",
+    "synthetic": false
+  },
+  {
+    "id": "g32",
+    "role": "function",
+    "source": "eq",
+    "rocq": "eq",
+    "cpp": "eq",
+    "synthetic": false
+  },
+  {
+    "id": "g33",
+    "role": "function",
+    "source": "eq_refl",
+    "rocq": "eq_refl",
+    "cpp": "eq_refl",
+    "synthetic": false
+  },
+  {
+    "id": "g34",
+    "role": "function",
+    "source": "f_equal",
+    "rocq": "f_equal",
+    "cpp": "f_equal",
+    "synthetic": false
+  },
+  {
+    "id": "g35",
+    "role": "function",
+    "source": "Corelib",
+    "rocq": "Corelib",
+    "cpp": "Corelib",
+    "synthetic": false
+  },
+  {
+    "id": "g36",
+    "role": "function",
+    "source": "std",
+    "rocq": "std",
+    "cpp": "std",
+    "synthetic": false
+  },
+  {
+    "id": "g37",
+    "role": "function",
+    "source": "import",
+    "rocq": "import",
+    "cpp": "import",
+    "synthetic": false
+  },
+  {
+    "id": "g38",
+    "role": "function",
+    "source": "final",
+    "rocq": "final",
+    "cpp": "final",
+    "synthetic": false
+  },
+  {
+    "id": "g39",
+    "role": "theorem",
+    "source": "library_names_after_shadow",
+    "rocq": "library_names_after_shadow",
+    "cpp": "library_names_after_shadow",
+    "synthetic": false
+  },
+  {
+    "id": "g40",
+    "role": "function",
+    "source": "shadowed",
+    "rocq": "shadowed",
+    "cpp": "shadowed",
+    "synthetic": false
+  },
+  {
+    "id": "g41",
+    "role": "test",
+    "source": "collision_check",
+    "rocq": "collision_check",
+    "cpp": "collision_check",
+    "synthetic": false
+  },
+  {
+    "id": "g42",
+    "role": "test",
+    "source": "rocq_keyword_check",
+    "rocq": "rocq_keyword_check",
+    "cpp": "rocq_keyword_check",
+    "synthetic": false
+  },
+  {
+    "id": "g43",
+    "role": "test",
+    "source": "recursive_keyword_check",
+    "rocq": "recursive_keyword_check",
+    "cpp": "recursive_keyword_check",
+    "synthetic": false
+  },
+  {
+    "id": "g44",
+    "role": "test",
+    "source": "macro_check",
+    "rocq": "macro_check",
+    "cpp": "macro_check",
+    "synthetic": false
+  },
+  {
+    "id": "g45",
+    "role": "test",
+    "source": "runtime_type_check",
+    "rocq": "runtime_type_check",
+    "cpp": "runtime_type_check",
+    "synthetic": false
+  },
+  {
+    "id": "g46",
+    "role": "test",
+    "source": "reserved_name_check",
+    "rocq": "reserved_name_check",
+    "cpp": "reserved_name_check",
+    "synthetic": false
+  },
+  {
+    "id": "g47",
+    "role": "test",
+    "source": "shadow_nil",
+    "rocq": "shadow_nil",
+    "cpp": "shadow_nil",
+    "synthetic": false
+  },
+  {
+    "id": "g48",
+    "role": "test",
+    "source": "shadow_cons",
+    "rocq": "shadow_cons",
+    "cpp": "shadow_cons",
+    "synthetic": false
+  },
+  {
+    "id": "g49",
+    "role": "test",
+    "source": "helpers_check",
+    "rocq": "helpers_check",
+    "cpp": "helpers_check",
+    "synthetic": false
+  },
+  {
+    "id": "g50",
+    "role": "test",
+    "source": "library_shadow_check",
+    "rocq": "library_shadow_check",
+    "cpp": "library_shadow_check",
+    "synthetic": false
+  },
+  {
+    "id": "g51",
+    "role": "test",
+    "source": "standard_namespace_check",
+    "rocq": "standard_namespace_check",
+    "cpp": "standard_namespace_check",
+    "synthetic": false
+  },
+  {
+    "id": "g52",
+    "role": "test",
+    "source": "contextual_identifier_check",
+    "rocq": "contextual_identifier_check",
+    "cpp": "contextual_identifier_check",
+    "synthetic": false
+  },
+  {
+    "id": "v0",
+    "role": "binder",
+    "source": "pred",
+    "rocq": "pred",
+    "cpp": "pred",
+    "synthetic": false
+  },
+  {
+    "id": "v1",
+    "role": "binder",
+    "source": "A",
+    "rocq": "A",
+    "cpp": "A",
+    "synthetic": false
+  },
+  {
+    "id": "v2",
+    "role": "binder",
+    "source": "n",
+    "rocq": "n",
+    "cpp": "n",
+    "synthetic": false
+  },
+  {
+    "id": "v3",
+    "role": "binder",
+    "source": "n",
+    "rocq": "n",
+    "cpp": "n",
+    "synthetic": false
+  },
+  {
+    "id": "v4",
+    "role": "binder",
+    "source": "head",
+    "rocq": "head",
+    "cpp": "head",
+    "synthetic": false
+  },
+  {
+    "id": "v5",
+    "role": "binder",
+    "source": "tail",
+    "rocq": "tail",
+    "cpp": "tail",
+    "synthetic": false
+  },
+  {
+    "id": "v6",
+    "role": "binder",
+    "source": "b",
+    "rocq": "b",
+    "cpp": "b",
+    "synthetic": false
+  },
+  {
+    "id": "v7",
+    "role": "binder",
+    "source": "motive_subject",
+    "rocq": "motive_subject",
+    "cpp": "motive_subject",
+    "synthetic": true
+  },
+  {
+    "id": "v8",
+    "role": "binder",
+    "source": "n",
+    "rocq": "n",
+    "cpp": "n",
+    "synthetic": false
+  },
+  {
+    "id": "v9",
+    "role": "binder",
+    "source": "xs",
+    "rocq": "xs",
+    "cpp": "xs",
+    "synthetic": false
+  },
+  {
+    "id": "v13",
+    "role": "binder",
+    "source": "ys",
+    "rocq": "ys",
+    "cpp": "ys",
+    "synthetic": false
+  },
+  {
+    "id": "v14",
+    "role": "binder",
+    "source": "k",
+    "rocq": "k",
+    "cpp": "k",
+    "synthetic": false
+  },
+  {
+    "id": "v10",
+    "role": "binder",
+    "source": "m",
+    "rocq": "m",
+    "cpp": "m",
+    "synthetic": false
+  },
+  {
+    "id": "v11",
+    "role": "binder",
+    "source": "b",
+    "rocq": "b",
+    "cpp": "b",
+    "synthetic": false
+  },
+  {
+    "id": "v12",
+    "role": "binder",
+    "source": "tail",
+    "rocq": "tail",
+    "cpp": "tail",
+    "synthetic": false
+  },
+  {
+    "id": "v15",
+    "role": "binder",
+    "source": "n",
+    "rocq": "n",
+    "cpp": "n",
+    "synthetic": false
+  },
+  {
+    "id": "v16",
+    "role": "binder",
+    "source": "xs",
+    "rocq": "xs",
+    "cpp": "xs",
+    "synthetic": false
+  },
+  {
+    "id": "v17",
+    "role": "binder",
+    "source": "n",
+    "rocq": "n",
+    "cpp": "n",
+    "synthetic": false
+  },
+  {
+    "id": "v18",
+    "role": "binder",
+    "source": "b",
+    "rocq": "b",
+    "cpp": "b",
+    "synthetic": false
+  },
+  {
+    "id": "v19",
+    "role": "binder",
+    "source": "tail",
+    "rocq": "tail",
+    "cpp": "tail",
+    "synthetic": false
+  },
+  {
+    "id": "v20",
+    "role": "binder",
+    "source": "n",
+    "rocq": "n",
+    "cpp": "n",
+    "synthetic": false
+  },
+  {
+    "id": "v21",
+    "role": "binder",
+    "source": "xs",
+    "rocq": "xs",
+    "cpp": "xs",
+    "synthetic": false
+  },
+  {
+    "id": "v28",
+    "role": "binder",
+    "source": "ys",
+    "rocq": "ys",
+    "cpp": "ys",
+    "synthetic": false
+  },
+  {
+    "id": "v29",
+    "role": "binder",
+    "source": "k",
+    "rocq": "k",
+    "cpp": "k",
+    "synthetic": false
+  },
+  {
+    "id": "v22",
+    "role": "binder",
+    "source": "m",
+    "rocq": "m",
+    "cpp": "m",
+    "synthetic": false
+  },
+  {
+    "id": "v23",
+    "role": "binder",
+    "source": "b",
+    "rocq": "b",
+    "cpp": "b",
+    "synthetic": false
+  },
+  {
+    "id": "v24",
+    "role": "binder",
+    "source": "tail",
+    "rocq": "tail",
+    "cpp": "tail",
+    "synthetic": false
+  },
+  {
+    "id": "v27",
+    "role": "binder",
+    "source": "c",
+    "rocq": "c",
+    "cpp": "c",
+    "synthetic": false
+  },
+  {
+    "id": "v25",
+    "role": "binder",
+    "source": "v",
+    "rocq": "v",
+    "cpp": "v",
+    "synthetic": false
+  },
+  {
+    "id": "v26",
+    "role": "binder",
+    "source": "v",
+    "rocq": "v",
+    "cpp": "v",
+    "synthetic": false
+  },
+  {
+    "id": "v30",
+    "role": "binder",
+    "source": "_",
+    "rocq": "luca_underscore",
+    "cpp": "_",
+    "synthetic": false
+  },
+  {
+    "id": "v34",
+    "role": "binder",
+    "source": "ys",
+    "rocq": "ys",
+    "cpp": "ys",
+    "synthetic": false
+  },
+  {
+    "id": "v35",
+    "role": "binder",
+    "source": "k",
+    "rocq": "k",
+    "cpp": "k",
+    "synthetic": false
+  },
+  {
+    "id": "v31",
+    "role": "binder",
+    "source": "m",
+    "rocq": "m",
+    "cpp": "m",
+    "synthetic": false
+  },
+  {
+    "id": "v32",
+    "role": "binder",
+    "source": "b",
+    "rocq": "b",
+    "cpp": "b",
+    "synthetic": false
+  },
+  {
+    "id": "v33",
+    "role": "binder",
+    "source": "tail",
+    "rocq": "tail",
+    "cpp": "tail",
+    "synthetic": false
+  },
+  {
+    "id": "v37",
+    "role": "binder",
+    "source": "motive_subject",
+    "rocq": "motive_subject",
+    "cpp": "motive_subject",
+    "synthetic": true
+  },
+  {
+    "id": "v36",
+    "role": "binder",
+    "source": "pred",
+    "rocq": "pred",
+    "cpp": "pred",
+    "synthetic": false
+  },
+  {
+    "id": "v38",
+    "role": "binder",
+    "source": "_",
+    "rocq": "luca_underscore",
+    "cpp": "_",
+    "synthetic": false
+  },
+  {
+    "id": "v39",
+    "role": "binder",
+    "source": "class_luca_1",
+    "rocq": "class_luca_1",
+    "cpp": "class_luca_1",
+    "synthetic": false
+  },
+  {
+    "id": "v40",
+    "role": "binder",
+    "source": "b",
+    "rocq": "b",
+    "cpp": "b",
+    "synthetic": false
+  },
+  {
+    "id": "v41",
+    "role": "binder",
+    "source": "_",
+    "rocq": "luca_underscore",
+    "cpp": "_",
+    "synthetic": false
+  },
+  {
+    "id": "v42",
+    "role": "binder",
+    "source": "b",
+    "rocq": "b",
+    "cpp": "b",
+    "synthetic": false
+  },
+  {
+    "id": "v43",
+    "role": "binder",
+    "source": "cofix_luca_1",
+    "rocq": "cofix_luca_1_luca",
+    "cpp": "cofix_luca_1",
+    "synthetic": false
+  },
+  {
+    "id": "v44",
+    "role": "binder",
+    "source": "n",
+    "rocq": "n",
+    "cpp": "n",
+    "synthetic": false
+  },
+  {
+    "id": "v46",
+    "role": "binder",
+    "source": "motive_subject",
+    "rocq": "motive_subject",
+    "cpp": "motive_subject",
+    "synthetic": true
+  },
+  {
+    "id": "v45",
+    "role": "binder",
+    "source": "pred",
+    "rocq": "pred",
+    "cpp": "pred",
+    "synthetic": false
+  },
+  {
+    "id": "v47",
+    "role": "binder",
+    "source": "matched",
+    "rocq": "matched",
+    "cpp": "matched",
+    "synthetic": false
+  },
+  {
+    "id": "v48",
+    "role": "binder",
+    "source": "Value",
+    "rocq": "Value",
+    "cpp": "Value",
+    "synthetic": false
+  },
+  {
+    "id": "v49",
+    "role": "binder",
+    "source": "b",
+    "rocq": "b",
+    "cpp": "b",
+    "synthetic": false
+  },
+  {
+    "id": "v50",
+    "role": "binder",
+    "source": "_Var",
+    "rocq": "_Var",
+    "cpp": "luca_Var",
+    "synthetic": false
+  },
+  {
+    "id": "v51",
+    "role": "binder",
+    "source": "_arg",
+    "rocq": "_arg",
+    "cpp": "_arg",
+    "synthetic": false
+  },
+  {
+    "id": "v52",
+    "role": "binder",
+    "source": "b",
+    "rocq": "b",
+    "cpp": "b",
+    "synthetic": false
+  },
+  {
+    "id": "v53",
+    "role": "binder",
+    "source": "b",
+    "rocq": "b",
+    "cpp": "b",
+    "synthetic": false
+  },
+  {
+    "id": "v54",
+    "role": "binder",
+    "source": "b",
+    "rocq": "b",
+    "cpp": "b",
+    "synthetic": false
+  },
+  {
+    "id": "v55",
+    "role": "binder",
+    "source": "b",
+    "rocq": "b",
+    "cpp": "b",
+    "synthetic": false
+  },
+  {
+    "id": "v56",
+    "role": "binder",
+    "source": "b",
+    "rocq": "b",
+    "cpp": "b",
+    "synthetic": false
+  },
+  {
+    "id": "v57",
+    "role": "binder",
+    "source": "b",
+    "rocq": "b",
+    "cpp": "b",
+    "synthetic": false
+  },
+  {
+    "id": "v58",
+    "role": "binder",
+    "source": "b",
+    "rocq": "b",
+    "cpp": "b",
+    "synthetic": false
+  },
+  {
+    "id": "v59",
+    "role": "binder",
+    "source": "std",
+    "rocq": "std",
+    "cpp": "std",
+    "synthetic": false
+  },
+  {
+    "id": "v60",
+    "role": "binder",
+    "source": "module",
+    "rocq": "module",
+    "cpp": "module",
+    "synthetic": false
+  },
+  {
+    "id": "v61",
+    "role": "binder",
+    "source": "override",
+    "rocq": "override",
+    "cpp": "override",
+    "synthetic": false
+  },
+  {
+    "id": "v62",
+    "role": "binder",
+    "source": "v",
+    "rocq": "v",
+    "cpp": "v",
+    "synthetic": false
+  },
+  {
+    "id": "v63",
+    "role": "binder",
+    "source": "outer",
+    "rocq": "outer",
+    "cpp": "outer",
+    "synthetic": false
+  },
+  {
+    "id": "v64",
+    "role": "binder",
+    "source": "n",
+    "rocq": "n",
+    "cpp": "n",
+    "synthetic": false
+  },
+  {
+    "id": "v65",
+    "role": "binder",
+    "source": "xs",
+    "rocq": "xs",
+    "cpp": "xs",
+    "synthetic": false
+  },
+  {
+    "id": "v69",
+    "role": "binder",
+    "source": "outer",
+    "rocq": "outer",
+    "cpp": "outer",
+    "synthetic": false
+  },
+  {
+    "id": "v70",
+    "role": "binder",
+    "source": "k",
+    "rocq": "k",
+    "cpp": "k",
+    "synthetic": false
+  },
+  {
+    "id": "v66",
+    "role": "binder",
+    "source": "n",
+    "rocq": "n",
+    "cpp": "n",
+    "synthetic": false
+  },
+  {
+    "id": "v67",
+    "role": "binder",
+    "source": "outer",
+    "rocq": "outer",
+    "cpp": "outer",
+    "synthetic": false
+  },
+  {
+    "id": "v68",
+    "role": "binder",
+    "source": "tail",
+    "rocq": "tail",
+    "cpp": "tail",
+    "synthetic": false
+  }
+]

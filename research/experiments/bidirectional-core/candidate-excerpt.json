@@ -1,0 +1,2400 @@
+{
+  "universe_levels": "unresolved; Rocq elaboration required",
+  "globals": {
+    "Eq": "eq",
+    "refl": "eq_refl",
+    "cong": "f_equal",
+    "Nat": "nat",
+    "Int": "Z",
+    "Zero": "O",
+    "Succ": "S",
+    "N": "g0",
+    "Z": "g1",
+    "S": "g2",
+    "Bit": "g3",
+    "Off": "g4",
+    "On": "g5",
+    "Vec": "g6",
+    "Nil": "g7",
+    "Cons": "g8",
+    "negate": "g9",
+    "flip": "g10",
+    "exposed_index": "g11",
+    "negate_twice": "g12",
+    "flip_nil": "g13",
+    "flip_cons": "g14",
+    "flip_twice": "g15",
+    "class": "g16",
+    "flip_on": "g17",
+    "index_observed": "g18",
+    "nat_increment": "g19",
+    "nat_precedence": "g20",
+    "int_quotient": "g21",
+    "nat_saturating": "g22",
+    "apply_bit": "g23",
+    "local_bit": "g24",
+    "zero_plus": "g25",
+    "arithmetic": "g26",
+    "signed_division": "g27",
+    "natural_subtraction": "g28",
+    "lambda_application": "g29",
+    "lambda_inferred_match": "g30",
+    "let_binding": "g31"
+  },
+  "declarations": [
+    {
+      "tag": "function",
+      "id": "g10",
+      "name": "flip",
+      "params": [
+        {
+          "id": "v8",
+          "name": "n",
+          "type": {
+            "tag": "global",
+            "id": "g0",
+            "span": [
+              292,
+              293
+            ],
+            "term_id": "t34"
+          }
+        },
+        {
+          "id": "v9",
+          "name": "xs",
+          "type": {
+            "tag": "app",
+            "fn": {
+              "tag": "global",
+              "id": "g6",
+              "span": [
+                299,
+                302
+              ],
+              "term_id": "t35"
+            },
+            "args": [
+              {
+                "tag": "global",
+                "id": "g3",
+                "span": [
+                  303,
+                  306
+                ],
+                "term_id": "t36"
+              },
+              {
+                "tag": "local",
+                "id": "v8",
+                "span": [
+                  308,
+                  309
+                ],
+                "term_id": "t37"
+              }
+            ],
+            "span": [
+              299,
+              310
+            ],
+            "term_id": "t38"
+          }
+        }
+      ],
+      "type": {
+        "tag": "app",
+        "fn": {
+          "tag": "global",
+          "id": "g6",
+          "span": [
+            315,
+            318
+          ],
+          "term_id": "t39"
+        },
+        "args": [
+          {
+            "tag": "global",
+            "id": "g3",
+            "span": [
+              319,
+              322
+            ],
+            "term_id": "t40"
+          },
+          {
+            "tag": "local",
+            "id": "v8",
+            "span": [
+              324,
+              325
+            ],
+            "term_id": "t41"
+          }
+        ],
+        "span": [
+          315,
+          326
+        ],
+        "term_id": "t42"
+      },
+      "decreases": "v9",
+      "body": {
+        "tag": "match",
+        "scrutinee": {
+          "tag": "local",
+          "id": "v9",
+          "span": [
+            350,
+            352
+          ],
+          "term_id": "t43"
+        },
+        "family": "g6",
+        "subject": {
+          "id": "v13",
+          "name": "motive_subject",
+          "type": {
+            "tag": "app",
+            "fn": {
+              "tag": "global",
+              "id": "g6"
+            },
+            "args": [
+              {
+                "tag": "global",
+                "id": "g3",
+                "span": [
+                  303,
+                  306
+                ],
+                "term_id": "t36"
+              },
+              {
+                "tag": "local",
+                "id": "v14"
+              }
+            ]
+          }
+        },
+        "indices": [
+          {
+            "id": "v14",
+            "name": "inferred_index",
+            "type": {
+              "tag": "global",
+              "id": "g0",
+              "span": [
+                113,
+                114
+              ]
+            }
+          }
+        ],
+        "has_in": true,
+        "motive": {
+          "tag": "app",
+          "fn": {
+            "tag": "global",
+            "id": "g6",
+            "span": [
+              315,
+              318
+            ],
+            "term_id": "t44"
+          },
+          "args": [
+            {
+              "tag": "global",
+              "id": "g3",
+              "span": [
+                319,
+                322
+              ],
+              "term_id": "t45"
+            },
+            {
+              "tag": "local",
+              "id": "v14",
+              "term_id": "t46"
+            }
+          ],
+          "span": [
+            315,
+            326
+          ],
+          "term_id": "t47"
+        },
+        "inferred_motive": true,
+        "branches": [
+          {
+            "ctor": "g7",
+            "fields": [],
+            "body": {
+              "tag": "app",
+              "fn": {
+                "tag": "global",
+                "id": "g7",
+                "span": [
+                  366,
+                  369
+                ],
+                "term_id": "t48"
+              },
+              "args": [
+                {
+                  "tag": "global",
+                  "id": "g3",
+                  "span": [
+                    370,
+                    373
+                  ],
+                  "term_id": "t49"
+                }
+              ],
+              "span": [
+                366,
+                374
+              ],
+              "term_id": "t50"
+            }
+          },
+          {
+            "ctor": "g8",
+            "fields": [
+              {
+                "id": "v10",
+                "name": "m",
+                "type": {
+                  "tag": "global",
+                  "id": "g0",
+                  "span": [
+                    155,
+                    156
+                  ]
+                }
+              },
+              {
+                "id": "v11",
+                "name": "b",
+                "type": {
+                  "tag": "global",
+                  "id": "g3",
+                  "span": [
+                    303,
+                    306
+                  ]
+                }
+              },
+              {
+                "id": "v12",
+                "name": "tail",
+                "type": {
+                  "tag": "app",
+                  "fn": {
+                    "tag": "global",
+                    "id": "g6",
+                    "span": [
+                      173,
+                      176
+                    ]
+                  },
+                  "args": [
+                    {
+                      "tag": "global",
+                      "id": "g3",
+                      "span": [
+                        303,
+                        306
+                      ]
+                    },
+                    {
+                      "tag": "local",
+                      "id": "v10"
+                    }
+                  ],
+                  "span": [
+                    173,
+                    182
+                  ]
+                }
+              }
+            ],
+            "body": {
+              "tag": "app",
+              "fn": {
+                "tag": "global",
+                "id": "g8",
+                "span": [
+                  400,
+                  404
+                ],
+                "term_id": "t51"
+              },
+              "args": [
+                {
+                  "tag": "global",
+                  "id": "g3",
+                  "span": [
+                    405,
+                    408
+                  ],
+                  "term_id": "t52"
+                },
+                {
+                  "tag": "local",
+                  "id": "v10",
+                  "span": [
+                    410,
+                    411
+                  ],
+                  "term_id": "t53"
+                },
+                {
+                  "tag": "app",
+                  "fn": {
+                    "tag": "global",
+                    "id": "g9",
+                    "span": [
+                      413,
+                      419
+                    ],
+                    "term_id": "t54"
+                  },
+                  "args": [
+                    {
+                      "tag": "local",
+                      "id": "v11",
+                      "span": [
+                        420,
+                        421
+                      ],
+                      "term_id": "t55"
+                    }
+                  ],
+                  "span": [
+                    413,
+                    422
+                  ],
+                  "term_id": "t56"
+                },
+                {
+                  "tag": "app",
+                  "fn": {
+                    "tag": "global",
+                    "id": "g10",
+                    "span": [
+                      424,
+                      428
+                    ],
+                    "term_id": "t57"
+                  },
+                  "args": [
+                    {
+                      "tag": "local",
+                      "id": "v10",
+                      "span": [
+                        429,
+                        430
+                      ],
+                      "term_id": "t58"
+                    },
+                    {
+                      "tag": "local",
+                      "id": "v12",
+                      "span": [
+                        432,
+                        436
+                      ],
+                      "term_id": "t59"
+                    }
+                  ],
+                  "span": [
+                    424,
+                    437
+                  ],
+                  "term_id": "t60"
+                }
+              ],
+              "span": [
+                400,
+                438
+              ],
+              "term_id": "t61"
+            }
+          }
+        ],
+        "span": [
+          344,
+          443
+        ],
+        "term_id": "t62"
+      }
+    },
+    {
+      "tag": "theorem",
+      "id": "g12",
+      "name": "negate_twice",
+      "params": [
+        {
+          "id": "v17",
+          "name": "b",
+          "type": {
+            "tag": "global",
+            "id": "g3",
+            "span": [
+              527,
+              530
+            ],
+            "term_id": "t70"
+          }
+        }
+      ],
+      "type": {
+        "tag": "app",
+        "fn": {
+          "tag": "builtin",
+          "id": "eq",
+          "span": [
+            534,
+            536
+          ],
+          "term_id": "t71"
+        },
+        "args": [
+          {
+            "tag": "global",
+            "id": "g3",
+            "span": [
+              537,
+              540
+            ],
+            "term_id": "t72"
+          },
+          {
+            "tag": "app",
+            "fn": {
+              "tag": "global",
+              "id": "g9",
+              "span": [
+                542,
+                548
+              ],
+              "term_id": "t73"
+            },
+            "args": [
+              {
+                "tag": "app",
+                "fn": {
+                  "tag": "global",
+                  "id": "g9",
+                  "span": [
+                    549,
+                    555
+                  ],
+                  "term_id": "t74"
+                },
+                "args": [
+                  {
+                    "tag": "local",
+                    "id": "v17",
+                    "span": [
+                      556,
+                      557
+                    ],
+                    "term_id": "t75"
+                  }
+                ],
+                "span": [
+                  549,
+                  558
+                ],
+                "term_id": "t76"
+              }
+            ],
+            "span": [
+              542,
+              559
+            ],
+            "term_id": "t77"
+          },
+          {
+            "tag": "local",
+            "id": "v17",
+            "span": [
+              561,
+              562
+            ],
+            "term_id": "t78"
+          }
+        ],
+        "span": [
+          534,
+          563
+        ],
+        "term_id": "t79"
+      },
+      "decreases": null,
+      "body": {
+        "tag": "match",
+        "scrutinee": {
+          "tag": "local",
+          "id": "v17",
+          "span": [
+            574,
+            575
+          ],
+          "term_id": "t80"
+        },
+        "family": "g3",
+        "subject": {
+          "id": "v18",
+          "name": "motive_subject",
+          "type": {
+            "tag": "global",
+            "id": "g3"
+          }
+        },
+        "indices": [],
+        "has_in": false,
+        "motive": {
+          "tag": "app",
+          "fn": {
+            "tag": "builtin",
+            "id": "eq",
+            "span": [
+              534,
+              536
+            ],
+            "term_id": "t81"
+          },
+          "args": [
+            {
+              "tag": "global",
+              "id": "g3",
+              "span": [
+                537,
+                540
+              ],
+              "term_id": "t82"
+            },
+            {
+              "tag": "app",
+              "fn": {
+                "tag": "global",
+                "id": "g9",
+                "span": [
+                  542,
+                  548
+                ],
+                "term_id": "t83"
+              },
+              "args": [
+                {
+                  "tag": "app",
+                  "fn": {
+                    "tag": "global",
+                    "id": "g9",
+                    "span": [
+                      549,
+                      555
+                    ],
+                    "term_id": "t84"
+                  },
+                  "args": [
+                    {
+                      "tag": "local",
+                      "id": "v18",
+                      "term_id": "t85"
+                    }
+                  ],
+                  "span": [
+                    549,
+                    558
+                  ],
+                  "term_id": "t86"
+                }
+              ],
+              "span": [
+                542,
+                559
+              ],
+              "term_id": "t87"
+            },
+            {
+              "tag": "local",
+              "id": "v18",
+              "term_id": "t88"
+            }
+          ],
+          "span": [
+            534,
+            563
+          ],
+          "term_id": "t89"
+        },
+        "inferred_motive": true,
+        "branches": [
+          {
+            "ctor": "g4",
+            "fields": [],
+            "body": {
+              "tag": "app",
+              "fn": {
+                "tag": "builtin",
+                "id": "eq_refl",
+                "span": [
+                  585,
+                  589
+                ],
+                "term_id": "t90"
+              },
+              "args": [
+                {
+                  "tag": "global",
+                  "id": "g3",
+                  "span": [
+                    590,
+                    593
+                  ],
+                  "term_id": "t91"
+                },
+                {
+                  "tag": "global",
+                  "id": "g4",
+                  "span": [
+                    595,
+                    598
+                  ],
+                  "term_id": "t92"
+                }
+              ],
+              "span": [
+                585,
+                599
+              ],
+              "term_id": "t93"
+            }
+          },
+          {
+            "ctor": "g5",
+            "fields": [],
+            "body": {
+              "tag": "app",
+              "fn": {
+                "tag": "builtin",
+                "id": "eq_refl",
+                "span": [
+                  607,
+                  611
+                ],
+                "term_id": "t94"
+              },
+              "args": [
+                {
+                  "tag": "global",
+                  "id": "g3",
+                  "span": [
+                    612,
+                    615
+                  ],
+                  "term_id": "t95"
+                },
+                {
+                  "tag": "global",
+                  "id": "g5",
+                  "span": [
+                    617,
+                    619
+                  ],
+                  "term_id": "t96"
+                }
+              ],
+              "span": [
+                607,
+                620
+              ],
+              "term_id": "t97"
+            }
+          }
+        ],
+        "span": [
+          568,
+          623
+        ],
+        "term_id": "t98"
+      }
+    },
+    {
+      "tag": "function",
+      "id": "g19",
+      "name": "nat_increment",
+      "params": [
+        {
+          "id": "v40",
+          "name": "n",
+          "type": {
+            "tag": "builtin",
+            "id": "nat",
+            "span": [
+              2063,
+              2066
+            ],
+            "term_id": "t365"
+          }
+        }
+      ],
+      "type": {
+        "tag": "builtin",
+        "id": "nat",
+        "span": [
+          2071,
+          2074
+        ],
+        "term_id": "t366"
+      },
+      "decreases": null,
+      "body": {
+        "tag": "app",
+        "args": [
+          {
+            "tag": "literal",
+            "value": 1,
+            "span": [
+              2077,
+              2078
+            ],
+            "term_id": "t367",
+            "numeric": "nat"
+          },
+          {
+            "tag": "local",
+            "id": "v40",
+            "span": [
+              2081,
+              2082
+            ],
+            "term_id": "t368"
+          }
+        ],
+        "span": [
+          2077,
+          2082
+        ],
+        "term_id": "t369",
+        "fn": {
+          "tag": "builtin",
+          "id": "Nat.add"
+        }
+      }
+    },
+    {
+      "tag": "function",
+      "id": "g21",
+      "name": "int_quotient",
+      "params": [],
+      "type": {
+        "tag": "builtin",
+        "id": "Z",
+        "span": [
+          2157,
+          2160
+        ],
+        "term_id": "t376"
+      },
+      "decreases": null,
+      "body": {
+        "tag": "app",
+        "args": [
+          {
+            "tag": "app",
+            "args": [
+              {
+                "tag": "literal",
+                "value": 7,
+                "span": [
+                  2164,
+                  2165
+                ],
+                "term_id": "t377",
+                "numeric": "Z"
+              }
+            ],
+            "span": [
+              2163,
+              2165
+            ],
+            "term_id": "t378",
+            "fn": {
+              "tag": "builtin",
+              "id": "Z.opp"
+            }
+          },
+          {
+            "tag": "literal",
+            "value": 3,
+            "span": [
+              2168,
+              2169
+            ],
+            "term_id": "t379",
+            "numeric": "Z"
+          }
+        ],
+        "span": [
+          2163,
+          2169
+        ],
+        "term_id": "t380",
+        "fn": {
+          "tag": "builtin",
+          "id": "Z.quot"
+        }
+      }
+    },
+    {
+      "tag": "test",
+      "id": "g30",
+      "name": "lambda_inferred_match",
+      "body": {
+        "tag": "app",
+        "fn": {
+          "tag": "global",
+          "id": "g23",
+          "span": [
+            2700,
+            2709
+          ],
+          "term_id": "t446"
+        },
+        "args": [
+          {
+            "tag": "lambda",
+            "params": [
+              {
+                "id": "v48",
+                "name": "b",
+                "type": {
+                  "tag": "global",
+                  "id": "g3",
+                  "span": [
+                    2723,
+                    2726
+                  ],
+                  "term_id": "t447"
+                }
+              }
+            ],
+            "body": {
+              "tag": "match",
+              "scrutinee": {
+                "tag": "local",
+                "id": "v48",
+                "span": [
+                  2737,
+                  2738
+                ],
+                "term_id": "t448"
+              },
+              "family": "g3",
+              "subject": {
+                "id": "v49",
+                "name": "motive_subject",
+                "type": {
+                  "tag": "global",
+                  "id": "g3"
+                }
+              },
+              "indices": [],
+              "has_in": false,
+              "motive": {
+                "tag": "global",
+                "id": "g3",
+                "span": [
+                  2242,
+                  2245
+                ],
+                "term_id": "t449"
+              },
+              "inferred_motive": true,
+              "branches": [
+                {
+                  "ctor": "g4",
+                  "fields": [],
+                  "body": {
+                    "tag": "global",
+                    "id": "g4",
+                    "span": [
+                      2748,
+                      2751
+                    ],
+                    "term_id": "t450"
+                  }
+                },
+                {
+                  "ctor": "g5",
+                  "fields": [],
+                  "body": {
+                    "tag": "global",
+                    "id": "g5",
+                    "span": [
+                      2759,
+                      2761
+                    ],
+                    "term_id": "t451"
+                  }
+                }
+              ],
+              "span": [
+                2731,
+                2764
+              ],
+              "term_id": "t452"
+            },
+            "span": [
+              2710,
+              2764
+            ],
+            "term_id": "t453"
+          },
+          {
+            "tag": "global",
+            "id": "g5",
+            "span": [
+              2766,
+              2768
+            ],
+            "term_id": "t454"
+          }
+        ],
+        "span": [
+          2700,
+          2769
+        ],
+        "term_id": "t455"
+      }
+    }
+  ],
+  "inferred_types": {
+    "t34": {
+      "type": {
+        "tag": "sort",
+        "name": "Type"
+      },
+      "span": [
+        292,
+        293
+      ]
+    },
+    "t35": {
+      "type": {
+        "tag": "pi",
+        "params": [
+          {
+            "id": "v1",
+            "type": {
+              "tag": "sort",
+              "name": "Type"
+            }
+          }
+        ],
+        "body": {
+          "tag": "pi",
+          "params": [
+            {
+              "id": "v2",
+              "type": {
+                "tag": "global",
+                "id": "g0"
+              }
+            }
+          ],
+          "body": {
+            "tag": "sort",
+            "name": "Type"
+          }
+        }
+      },
+      "span": [
+        299,
+        302
+      ]
+    },
+    "t36": {
+      "type": {
+        "tag": "sort",
+        "name": "Type"
+      },
+      "span": [
+        303,
+        306
+      ]
+    },
+    "t37": {
+      "type": {
+        "tag": "global",
+        "id": "g0"
+      },
+      "span": [
+        308,
+        309
+      ]
+    },
+    "t38": {
+      "type": {
+        "tag": "sort",
+        "name": "Type"
+      },
+      "span": [
+        299,
+        310
+      ]
+    },
+    "t39": {
+      "type": {
+        "tag": "pi",
+        "params": [
+          {
+            "id": "v1",
+            "type": {
+              "tag": "sort",
+              "name": "Type"
+            }
+          }
+        ],
+        "body": {
+          "tag": "pi",
+          "params": [
+            {
+              "id": "v2",
+              "type": {
+                "tag": "global",
+                "id": "g0"
+              }
+            }
+          ],
+          "body": {
+            "tag": "sort",
+            "name": "Type"
+          }
+        }
+      },
+      "span": [
+        315,
+        318
+      ]
+    },
+    "t40": {
+      "type": {
+        "tag": "sort",
+        "name": "Type"
+      },
+      "span": [
+        319,
+        322
+      ]
+    },
+    "t41": {
+      "type": {
+        "tag": "global",
+        "id": "g0"
+      },
+      "span": [
+        324,
+        325
+      ]
+    },
+    "t42": {
+      "type": {
+        "tag": "sort",
+        "name": "Type"
+      },
+      "span": [
+        315,
+        326
+      ]
+    },
+    "t43": {
+      "type": {
+        "tag": "app",
+        "fn": {
+          "tag": "global",
+          "id": "g6"
+        },
+        "args": [
+          {
+            "tag": "global",
+            "id": "g3"
+          },
+          {
+            "tag": "local",
+            "id": "v8"
+          }
+        ]
+      },
+      "span": [
+        350,
+        352
+      ]
+    },
+    "t44": {
+      "type": {
+        "tag": "pi",
+        "params": [
+          {
+            "id": "v1",
+            "type": {
+              "tag": "sort",
+              "name": "Type"
+            }
+          }
+        ],
+        "body": {
+          "tag": "pi",
+          "params": [
+            {
+              "id": "v2",
+              "type": {
+                "tag": "global",
+                "id": "g0"
+              }
+            }
+          ],
+          "body": {
+            "tag": "sort",
+            "name": "Type"
+          }
+        }
+      },
+      "span": [
+        315,
+        318
+      ]
+    },
+    "t45": {
+      "type": {
+        "tag": "sort",
+        "name": "Type"
+      },
+      "span": [
+        319,
+        322
+      ]
+    },
+    "t46": {
+      "type": {
+        "tag": "global",
+        "id": "g0"
+      },
+      "span": null
+    },
+    "t47": {
+      "type": {
+        "tag": "sort",
+        "name": "Type"
+      },
+      "span": [
+        315,
+        326
+      ]
+    },
+    "t48": {
+      "type": {
+        "tag": "pi",
+        "params": [
+          {
+            "id": "v1",
+            "type": {
+              "tag": "sort",
+              "name": "Type"
+            }
+          }
+        ],
+        "body": {
+          "tag": "app",
+          "fn": {
+            "tag": "global",
+            "id": "g6"
+          },
+          "args": [
+            {
+              "tag": "local",
+              "id": "v1"
+            },
+            {
+              "tag": "global",
+              "id": "g1"
+            }
+          ]
+        }
+      },
+      "span": [
+        366,
+        369
+      ]
+    },
+    "t49": {
+      "type": {
+        "tag": "sort",
+        "name": "Type"
+      },
+      "span": [
+        370,
+        373
+      ]
+    },
+    "t50": {
+      "type": {
+        "tag": "app",
+        "fn": {
+          "tag": "global",
+          "id": "g6"
+        },
+        "args": [
+          {
+            "tag": "global",
+            "id": "g3"
+          },
+          {
+            "tag": "global",
+            "id": "g1"
+          }
+        ]
+      },
+      "span": [
+        366,
+        374
+      ]
+    },
+    "t51": {
+      "type": {
+        "tag": "pi",
+        "params": [
+          {
+            "id": "v1",
+            "type": {
+              "tag": "sort",
+              "name": "Type"
+            }
+          }
+        ],
+        "body": {
+          "tag": "pi",
+          "params": [
+            {
+              "id": "v3",
+              "type": {
+                "tag": "global",
+                "id": "g0"
+              }
+            }
+          ],
+          "body": {
+            "tag": "pi",
+            "params": [
+              {
+                "id": "v4",
+                "type": {
+                  "tag": "local",
+                  "id": "v1"
+                }
+              }
+            ],
+            "body": {
+              "tag": "pi",
+              "params": [
+                {
+                  "id": "v5",
+                  "type": {
+                    "tag": "app",
+                    "fn": {
+                      "tag": "global",
+                      "id": "g6"
+                    },
+                    "args": [
+                      {
+                        "tag": "local",
+                        "id": "v1"
+                      },
+                      {
+                        "tag": "local",
+                        "id": "v3"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "body": {
+                "tag": "app",
+                "fn": {
+                  "tag": "global",
+                  "id": "g6"
+                },
+                "args": [
+                  {
+                    "tag": "local",
+                    "id": "v1"
+                  },
+                  {
+                    "tag": "app",
+                    "fn": {
+                      "tag": "global",
+                      "id": "g2"
+                    },
+                    "args": [
+                      {
+                        "tag": "local",
+                        "id": "v3"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "span": [
+        400,
+        404
+      ]
+    },
+    "t52": {
+      "type": {
+        "tag": "sort",
+        "name": "Type"
+      },
+      "span": [
+        405,
+        408
+      ]
+    },
+    "t53": {
+      "type": {
+        "tag": "global",
+        "id": "g0"
+      },
+      "span": [
+        410,
+        411
+      ]
+    },
+    "t54": {
+      "type": {
+        "tag": "pi",
+        "params": [
+          {
+            "id": "v6",
+            "type": {
+              "tag": "global",
+              "id": "g3"
+            }
+          }
+        ],
+        "body": {
+          "tag": "global",
+          "id": "g3"
+        }
+      },
+      "span": [
+        413,
+        419
+      ]
+    },
+    "t55": {
+      "type": {
+        "tag": "global",
+        "id": "g3"
+      },
+      "span": [
+        420,
+        421
+      ]
+    },
+    "t56": {
+      "type": {
+        "tag": "global",
+        "id": "g3"
+      },
+      "span": [
+        413,
+        422
+      ]
+    },
+    "t57": {
+      "type": {
+        "tag": "pi",
+        "params": [
+          {
+            "id": "v8",
+            "type": {
+              "tag": "global",
+              "id": "g0"
+            }
+          }
+        ],
+        "body": {
+          "tag": "pi",
+          "params": [
+            {
+              "id": "v9",
+              "type": {
+                "tag": "app",
+                "fn": {
+                  "tag": "global",
+                  "id": "g6"
+                },
+                "args": [
+                  {
+                    "tag": "global",
+                    "id": "g3"
+                  },
+                  {
+                    "tag": "local",
+                    "id": "v8"
+                  }
+                ]
+              }
+            }
+          ],
+          "body": {
+            "tag": "app",
+            "fn": {
+              "tag": "global",
+              "id": "g6"
+            },
+            "args": [
+              {
+                "tag": "global",
+                "id": "g3"
+              },
+              {
+                "tag": "local",
+                "id": "v8"
+              }
+            ]
+          }
+        }
+      },
+      "span": [
+        424,
+        428
+      ]
+    },
+    "t58": {
+      "type": {
+        "tag": "global",
+        "id": "g0"
+      },
+      "span": [
+        429,
+        430
+      ]
+    },
+    "t59": {
+      "type": {
+        "tag": "app",
+        "fn": {
+          "tag": "global",
+          "id": "g6"
+        },
+        "args": [
+          {
+            "tag": "global",
+            "id": "g3"
+          },
+          {
+            "tag": "local",
+            "id": "v10"
+          }
+        ]
+      },
+      "span": [
+        432,
+        436
+      ]
+    },
+    "t60": {
+      "type": {
+        "tag": "app",
+        "fn": {
+          "tag": "global",
+          "id": "g6"
+        },
+        "args": [
+          {
+            "tag": "global",
+            "id": "g3"
+          },
+          {
+            "tag": "local",
+            "id": "v10"
+          }
+        ]
+      },
+      "span": [
+        424,
+        437
+      ]
+    },
+    "t61": {
+      "type": {
+        "tag": "app",
+        "fn": {
+          "tag": "global",
+          "id": "g6"
+        },
+        "args": [
+          {
+            "tag": "global",
+            "id": "g3"
+          },
+          {
+            "tag": "app",
+            "fn": {
+              "tag": "global",
+              "id": "g2"
+            },
+            "args": [
+              {
+                "tag": "local",
+                "id": "v10"
+              }
+            ]
+          }
+        ]
+      },
+      "span": [
+        400,
+        438
+      ]
+    },
+    "t62": {
+      "type": {
+        "tag": "app",
+        "fn": {
+          "tag": "global",
+          "id": "g6"
+        },
+        "args": [
+          {
+            "tag": "global",
+            "id": "g3"
+          },
+          {
+            "tag": "local",
+            "id": "v8"
+          }
+        ]
+      },
+      "span": [
+        344,
+        443
+      ]
+    },
+    "t70": {
+      "type": {
+        "tag": "sort",
+        "name": "Type"
+      },
+      "span": [
+        527,
+        530
+      ]
+    },
+    "t71": {
+      "type": {
+        "tag": "pi",
+        "params": [
+          {
+            "id": "prelude_a",
+            "type": {
+              "tag": "sort",
+              "name": "Type"
+            }
+          }
+        ],
+        "body": {
+          "tag": "pi",
+          "params": [
+            {
+              "id": "prelude_x",
+              "type": {
+                "tag": "local",
+                "id": "prelude_a"
+              }
+            }
+          ],
+          "body": {
+            "tag": "pi",
+            "params": [
+              {
+                "id": "prelude_y",
+                "type": {
+                  "tag": "local",
+                  "id": "prelude_a"
+                }
+              }
+            ],
+            "body": {
+              "tag": "sort",
+              "name": "Prop"
+            }
+          }
+        }
+      },
+      "span": [
+        534,
+        536
+      ]
+    },
+    "t72": {
+      "type": {
+        "tag": "sort",
+        "name": "Type"
+      },
+      "span": [
+        537,
+        540
+      ]
+    },
+    "t73": {
+      "type": {
+        "tag": "pi",
+        "params": [
+          {
+            "id": "v6",
+            "type": {
+              "tag": "global",
+              "id": "g3"
+            }
+          }
+        ],
+        "body": {
+          "tag": "global",
+          "id": "g3"
+        }
+      },
+      "span": [
+        542,
+        548
+      ]
+    },
+    "t74": {
+      "type": {
+        "tag": "pi",
+        "params": [
+          {
+            "id": "v6",
+            "type": {
+              "tag": "global",
+              "id": "g3"
+            }
+          }
+        ],
+        "body": {
+          "tag": "global",
+          "id": "g3"
+        }
+      },
+      "span": [
+        549,
+        555
+      ]
+    },
+    "t75": {
+      "type": {
+        "tag": "global",
+        "id": "g3"
+      },
+      "span": [
+        556,
+        557
+      ]
+    },
+    "t76": {
+      "type": {
+        "tag": "global",
+        "id": "g3"
+      },
+      "span": [
+        549,
+        558
+      ]
+    },
+    "t77": {
+      "type": {
+        "tag": "global",
+        "id": "g3"
+      },
+      "span": [
+        542,
+        559
+      ]
+    },
+    "t78": {
+      "type": {
+        "tag": "global",
+        "id": "g3"
+      },
+      "span": [
+        561,
+        562
+      ]
+    },
+    "t79": {
+      "type": {
+        "tag": "sort",
+        "name": "Prop"
+      },
+      "span": [
+        534,
+        563
+      ]
+    },
+    "t80": {
+      "type": {
+        "tag": "global",
+        "id": "g3"
+      },
+      "span": [
+        574,
+        575
+      ]
+    },
+    "t81": {
+      "type": {
+        "tag": "pi",
+        "params": [
+          {
+            "id": "prelude_a",
+            "type": {
+              "tag": "sort",
+              "name": "Type"
+            }
+          }
+        ],
+        "body": {
+          "tag": "pi",
+          "params": [
+            {
+              "id": "prelude_x",
+              "type": {
+                "tag": "local",
+                "id": "prelude_a"
+              }
+            }
+          ],
+          "body": {
+            "tag": "pi",
+            "params": [
+              {
+                "id": "prelude_y",
+                "type": {
+                  "tag": "local",
+                  "id": "prelude_a"
+                }
+              }
+            ],
+            "body": {
+              "tag": "sort",
+              "name": "Prop"
+            }
+          }
+        }
+      },
+      "span": [
+        534,
+        536
+      ]
+    },
+    "t82": {
+      "type": {
+        "tag": "sort",
+        "name": "Type"
+      },
+      "span": [
+        537,
+        540
+      ]
+    },
+    "t83": {
+      "type": {
+        "tag": "pi",
+        "params": [
+          {
+            "id": "v6",
+            "type": {
+              "tag": "global",
+              "id": "g3"
+            }
+          }
+        ],
+        "body": {
+          "tag": "global",
+          "id": "g3"
+        }
+      },
+      "span": [
+        542,
+        548
+      ]
+    },
+    "t84": {
+      "type": {
+        "tag": "pi",
+        "params": [
+          {
+            "id": "v6",
+            "type": {
+              "tag": "global",
+              "id": "g3"
+            }
+          }
+        ],
+        "body": {
+          "tag": "global",
+          "id": "g3"
+        }
+      },
+      "span": [
+        549,
+        555
+      ]
+    },
+    "t85": {
+      "type": {
+        "tag": "global",
+        "id": "g3"
+      },
+      "span": null
+    },
+    "t86": {
+      "type": {
+        "tag": "global",
+        "id": "g3"
+      },
+      "span": [
+        549,
+        558
+      ]
+    },
+    "t87": {
+      "type": {
+        "tag": "global",
+        "id": "g3"
+      },
+      "span": [
+        542,
+        559
+      ]
+    },
+    "t88": {
+      "type": {
+        "tag": "global",
+        "id": "g3"
+      },
+      "span": null
+    },
+    "t89": {
+      "type": {
+        "tag": "sort",
+        "name": "Prop"
+      },
+      "span": [
+        534,
+        563
+      ]
+    },
+    "t90": {
+      "type": {
+        "tag": "pi",
+        "params": [
+          {
+            "id": "prelude_a",
+            "type": {
+              "tag": "sort",
+              "name": "Type"
+            }
+          }
+        ],
+        "body": {
+          "tag": "pi",
+          "params": [
+            {
+              "id": "prelude_x",
+              "type": {
+                "tag": "local",
+                "id": "prelude_a"
+              }
+            }
+          ],
+          "body": {
+            "tag": "app",
+            "fn": {
+              "tag": "builtin",
+              "id": "eq"
+            },
+            "args": [
+              {
+                "tag": "local",
+                "id": "prelude_a"
+              },
+              {
+                "tag": "local",
+                "id": "prelude_x"
+              },
+              {
+                "tag": "local",
+                "id": "prelude_x"
+              }
+            ]
+          }
+        }
+      },
+      "span": [
+        585,
+        589
+      ]
+    },
+    "t91": {
+      "type": {
+        "tag": "sort",
+        "name": "Type"
+      },
+      "span": [
+        590,
+        593
+      ]
+    },
+    "t92": {
+      "type": {
+        "tag": "global",
+        "id": "g3"
+      },
+      "span": [
+        595,
+        598
+      ]
+    },
+    "t93": {
+      "type": {
+        "tag": "app",
+        "fn": {
+          "tag": "builtin",
+          "id": "eq"
+        },
+        "args": [
+          {
+            "tag": "global",
+            "id": "g3"
+          },
+          {
+            "tag": "global",
+            "id": "g4"
+          },
+          {
+            "tag": "global",
+            "id": "g4"
+          }
+        ]
+      },
+      "span": [
+        585,
+        599
+      ]
+    },
+    "t94": {
+      "type": {
+        "tag": "pi",
+        "params": [
+          {
+            "id": "prelude_a",
+            "type": {
+              "tag": "sort",
+              "name": "Type"
+            }
+          }
+        ],
+        "body": {
+          "tag": "pi",
+          "params": [
+            {
+              "id": "prelude_x",
+              "type": {
+                "tag": "local",
+                "id": "prelude_a"
+              }
+            }
+          ],
+          "body": {
+            "tag": "app",
+            "fn": {
+              "tag": "builtin",
+              "id": "eq"
+            },
+            "args": [
+              {
+                "tag": "local",
+                "id": "prelude_a"
+              },
+              {
+                "tag": "local",
+                "id": "prelude_x"
+              },
+              {
+                "tag": "local",
+                "id": "prelude_x"
+              }
+            ]
+          }
+        }
+      },
+      "span": [
+        607,
+        611
+      ]
+    },
+    "t95": {
+      "type": {
+        "tag": "sort",
+        "name": "Type"
+      },
+      "span": [
+        612,
+        615
+      ]
+    },
+    "t96": {
+      "type": {
+        "tag": "global",
+        "id": "g3"
+      },
+      "span": [
+        617,
+        619
+      ]
+    },
+    "t97": {
+      "type": {
+        "tag": "app",
+        "fn": {
+          "tag": "builtin",
+          "id": "eq"
+        },
+        "args": [
+          {
+            "tag": "global",
+            "id": "g3"
+          },
+          {
+            "tag": "global",
+            "id": "g5"
+          },
+          {
+            "tag": "global",
+            "id": "g5"
+          }
+        ]
+      },
+      "span": [
+        607,
+        620
+      ]
+    },
+    "t98": {
+      "type": {
+        "tag": "app",
+        "fn": {
+          "tag": "builtin",
+          "id": "eq"
+        },
+        "args": [
+          {
+            "tag": "global",
+            "id": "g3"
+          },
+          {
+            "tag": "app",
+            "fn": {
+              "tag": "global",
+              "id": "g9"
+            },
+            "args": [
+              {
+                "tag": "app",
+                "fn": {
+                  "tag": "global",
+                  "id": "g9"
+                },
+                "args": [
+                  {
+                    "tag": "local",
+                    "id": "v17"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "local",
+            "id": "v17"
+          }
+        ]
+      },
+      "span": [
+        568,
+        623
+      ]
+    },
+    "t365": {
+      "type": {
+        "tag": "sort",
+        "name": "Type"
+      },
+      "span": [
+        2063,
+        2066
+      ]
+    },
+    "t366": {
+      "type": {
+        "tag": "sort",
+        "name": "Type"
+      },
+      "span": [
+        2071,
+        2074
+      ]
+    },
+    "t367": {
+      "type": {
+        "tag": "builtin",
+        "id": "nat"
+      },
+      "span": [
+        2077,
+        2078
+      ]
+    },
+    "t368": {
+      "type": {
+        "tag": "builtin",
+        "id": "nat"
+      },
+      "span": [
+        2081,
+        2082
+      ]
+    },
+    "t369": {
+      "type": {
+        "tag": "builtin",
+        "id": "nat"
+      },
+      "span": [
+        2077,
+        2082
+      ]
+    },
+    "t376": {
+      "type": {
+        "tag": "sort",
+        "name": "Type"
+      },
+      "span": [
+        2157,
+        2160
+      ]
+    },
+    "t377": {
+      "type": {
+        "tag": "builtin",
+        "id": "Z"
+      },
+      "span": [
+        2164,
+        2165
+      ]
+    },
+    "t378": {
+      "type": {
+        "tag": "builtin",
+        "id": "Z"
+      },
+      "span": [
+        2163,
+        2165
+      ]
+    },
+    "t379": {
+      "type": {
+        "tag": "builtin",
+        "id": "Z"
+      },
+      "span": [
+        2168,
+        2169
+      ]
+    },
+    "t380": {
+      "type": {
+        "tag": "builtin",
+        "id": "Z"
+      },
+      "span": [
+        2163,
+        2169
+      ]
+    },
+    "t446": {
+      "type": {
+        "tag": "pi",
+        "params": [
+          {
+            "id": "v42",
+            "type": {
+              "tag": "pi",
+              "params": [
+                {
+                  "id": "v41",
+                  "type": {
+                    "tag": "global",
+                    "id": "g3"
+                  }
+                }
+              ],
+              "body": {
+                "tag": "global",
+                "id": "g3"
+              }
+            }
+          }
+        ],
+        "body": {
+          "tag": "pi",
+          "params": [
+            {
+              "id": "v43",
+              "type": {
+                "tag": "global",
+                "id": "g3"
+              }
+            }
+          ],
+          "body": {
+            "tag": "global",
+            "id": "g3"
+          }
+        }
+      },
+      "span": [
+        2700,
+        2709
+      ]
+    },
+    "t447": {
+      "type": {
+        "tag": "sort",
+        "name": "Type"
+      },
+      "span": [
+        2723,
+        2726
+      ]
+    },
+    "t448": {
+      "type": {
+        "tag": "global",
+        "id": "g3"
+      },
+      "span": [
+        2737,
+        2738
+      ]
+    },
+    "t449": {
+      "type": {
+        "tag": "sort",
+        "name": "Type"
+      },
+      "span": [
+        2242,
+        2245
+      ]
+    },
+    "t450": {
+      "type": {
+        "tag": "global",
+        "id": "g3"
+      },
+      "span": [
+        2748,
+        2751
+      ]
+    },
+    "t451": {
+      "type": {
+        "tag": "global",
+        "id": "g3"
+      },
+      "span": [
+        2759,
+        2761
+      ]
+    },
+    "t452": {
+      "type": {
+        "tag": "global",
+        "id": "g3"
+      },
+      "span": [
+        2731,
+        2764
+      ]
+    },
+    "t453": {
+      "type": {
+        "tag": "pi",
+        "params": [
+          {
+            "id": "v41",
+            "type": {
+              "tag": "global",
+              "id": "g3"
+            }
+          }
+        ],
+        "body": {
+          "tag": "global",
+          "id": "g3"
+        }
+      },
+      "span": [
+        2710,
+        2764
+      ]
+    },
+    "t454": {
+      "type": {
+        "tag": "global",
+        "id": "g3"
+      },
+      "span": [
+        2766,
+        2768
+      ]
+    },
+    "t455": {
+      "type": {
+        "tag": "global",
+        "id": "g3"
+      },
+      "span": [
+        2700,
+        2769
+      ]
+    }
+  }
+}

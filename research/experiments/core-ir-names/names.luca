@@ -1,0 +1,117 @@
+inductive N : Type {
+  Z;
+  S(pred: N);
+}.
+
+inductive Bit : Type {
+  Off;
+  On;
+}.
+
+inductive Vec(A: Type) : (n: N) -> Type {
+  Nil : Vec(A, Z);
+  Cons(n: N, head: A, tail: Vec(A, n)) : Vec(A, S(n));
+}.
+
+function negate(b: Bit) -> Bit =
+  match b return Bit { Off => On; On => Off; }.
+
+function flip(n: N, xs: Vec(Bit, n)) -> Vec(Bit, n) decreases xs =
+  match xs as ys in Vec(k) return Vec(Bit, k) {
+    Nil => Nil(Bit);
+    Cons(m, b, tail) => Cons(Bit, m, negate(b), flip(m, tail));
+  }.
+
+function exposed_index(n: N, xs: Vec(Bit, n)) -> N = n.
+
+theorem flip_nil() : Eq(Vec(Bit, Z), flip(Z, Nil(Bit)), Nil(Bit)) =
+  refl(Vec(Bit, Z), Nil(Bit)).
+
+theorem flip_cons(n: N, b: Bit, tail: Vec(Bit, n))
+    : Eq(Vec(Bit, S(n)), flip(S(n), Cons(Bit, n, b, tail)),
+         Cons(Bit, n, negate(b), flip(n, tail))) =
+  refl(Vec(Bit, S(n)), Cons(Bit, n, negate(b), flip(n, tail))).
+
+theorem flip_twice(n: N, xs: Vec(Bit, n))
+    : Eq(Vec(Bit, n), flip(n, flip(n, xs)), xs) decreases xs =
+  match xs as ys in Vec(k)
+      return Eq(Vec(Bit, k), flip(k, flip(k, ys)), ys) {
+    Nil => refl(Vec(Bit, Z), Nil(Bit));
+    Cons(m, b, tail) =>
+      match b as c return
+          Eq(Vec(Bit, S(m)),
+             flip(S(m), flip(S(m), Cons(Bit, m, c, tail))),
+             Cons(Bit, m, c, tail)) {
+        Off => cong(Vec(Bit, m), Vec(Bit, S(m)),
+                    function (v: Vec(Bit, m)) => Cons(Bit, m, Off, v),
+                    flip(m, flip(m, tail)), tail, flip_twice(m, tail));
+        On => cong(Vec(Bit, m), Vec(Bit, S(m)),
+                   function (v: Vec(Bit, m)) => Cons(Bit, m, On, v),
+                   flip(m, flip(m, tail)), tail, flip_twice(m, tail));
+      };
+  }.
+
+function class(_: Bit) -> Bit = _.
+
+test flip_on =
+  match flip(S(Z), Cons(Bit, Z, On, Nil(Bit))) as ys in Vec(k) return Bit {
+    Nil => Off;
+    Cons(m, b, tail) => negate(b);
+  }.
+
+test index_observed =
+  match exposed_index(S(Z), Cons(Bit, Z, On, Nil(Bit))) return Bit {
+    Z => Off;
+    S(pred) => class(On);
+  }.
+
+// The following declarations probe target keywords, macros, shadowing and
+// collisions with both user and compiler-generated names.
+function class_luca(_: Bit) -> Bit = _.
+function call_class(class_luca_1: Bit) -> Bit = class(class_luca_1).
+function fix_luca(b: Bit) -> Bit = b.
+function fix(_: Bit) -> Bit = _.
+function cofix_luca(b: Bit) -> Bit = b.
+function cofix(cofix_luca_1: Bit, n: N) -> Bit decreases n =
+  match n return Bit {
+    Z => cofix_luca_1;
+    S(pred) => cofix(cofix_luca_1, pred);
+  }.
+function EOF(matched: Bit) -> Bit = matched.
+function Value(Value: Bit) -> Bit = Value.
+function main(b: Bit) -> Bit = b.
+function two__under(_Var: Bit) -> Bit = _Var.
+function _entry(_arg: Bit) -> Bit = _arg.
+function matched(b: Bit) -> Bit = b.
+function luca_match(b: Bit) -> Bit = b.
+function bool(b: Bit) -> Bit = b.
+function eq(b: Bit) -> Bit = b.
+function eq_refl(b: Bit) -> Bit = b.
+function f_equal(b: Bit) -> Bit = b.
+function Corelib(b: Bit) -> Bit = b.
+function std(std: Bit) -> Bit = std.
+function import(module: Bit) -> Bit = module.
+function final(override: Bit) -> Bit = override.
+
+theorem library_names_after_shadow()
+  : Eq(Bit, eq(On), On) =
+  cong(Bit, Bit, function (v: Bit) => eq(v), On, On, refl(Bit, On)).
+
+function shadowed(outer: Bit, n: N, xs: Vec(Bit, n)) -> Bit =
+  match xs as outer in Vec(k) return Bit {
+    Nil => outer;
+    Cons(n, outer, tail) => outer;
+  }.
+
+test collision_check = call_class(On).
+test rocq_keyword_check = fix(On).
+test recursive_keyword_check = cofix(On, S(Z)).
+test macro_check = EOF(On).
+test runtime_type_check = Value(On).
+test reserved_name_check = _entry(two__under(On)).
+test shadow_nil = shadowed(On, Z, Nil(Bit)).
+test shadow_cons = shadowed(Off, S(Z), Cons(Bit, Z, On, Nil(Bit))).
+test helpers_check = luca_match(matched(main(bool(eq(Corelib(On)))))).
+test library_shadow_check = f_equal(eq_refl(On)).
+test standard_namespace_check = std(On).
+test contextual_identifier_check = final(import(On)).
