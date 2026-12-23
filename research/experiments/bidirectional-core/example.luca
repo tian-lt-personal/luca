@@ -1,0 +1,85 @@
+inductive N : Type {
+  Z;
+  S(pred: N);
+}.
+
+inductive Bit : Type {
+  Off;
+  On;
+}.
+
+inductive Vec(A: Type) : (n: N) -> Type {
+  Nil : Vec(A, Z);
+  Cons(n: N, head: A, tail: Vec(A, n)) : Vec(A, S(n));
+}.
+
+function negate(b: Bit) -> Bit =
+  match b { Off => On; On => Off; }.
+
+function flip(n: N, xs: Vec(Bit, n)) -> Vec(Bit, n) decreases xs =
+  match xs {
+    Nil => Nil(Bit);
+    Cons(m, b, tail) => Cons(Bit, m, negate(b), flip(m, tail));
+  }.
+
+function exposed_index(n: N, xs: Vec(Bit, n)) -> N = n.
+
+theorem negate_twice(b: Bit) : Eq(Bit, negate(negate(b)), b) =
+  match b { Off => refl(Bit, Off); On => refl(Bit, On); }.
+
+theorem flip_nil() : Eq(Vec(Bit, Z), flip(Z, Nil(Bit)), Nil(Bit)) =
+  refl(Vec(Bit, Z), Nil(Bit)).
+
+theorem flip_cons(n: N, b: Bit, tail: Vec(Bit, n))
+    : Eq(Vec(Bit, S(n)), flip(S(n), Cons(Bit, n, b, tail)),
+         Cons(Bit, n, negate(b), flip(n, tail))) =
+  refl(Vec(Bit, S(n)), Cons(Bit, n, negate(b), flip(n, tail))).
+
+theorem flip_twice(n: N, xs: Vec(Bit, n))
+    : Eq(Vec(Bit, n), flip(n, flip(n, xs)), xs) decreases xs =
+  match xs as ys in Vec(k)
+      return Eq(Vec(Bit, k), flip(k, flip(k, ys)), ys) {
+    Nil => refl(Vec(Bit, Z), Nil(Bit));
+    Cons(m, b, tail) =>
+      match b as c return
+          Eq(Vec(Bit, S(m)),
+             flip(S(m), flip(S(m), Cons(Bit, m, c, tail))),
+             Cons(Bit, m, c, tail)) {
+        Off => cong(Vec(Bit, m), Vec(Bit, S(m)),
+                    function (v: Vec(Bit, m)) => Cons(Bit, m, Off, v),
+                    flip(m, flip(m, tail)), tail, flip_twice(m, tail));
+        On => cong(Vec(Bit, m), Vec(Bit, S(m)),
+                   function (v: Vec(Bit, m)) => Cons(Bit, m, On, v),
+                   flip(m, flip(m, tail)), tail, flip_twice(m, tail));
+      };
+  }.
+
+function class(_: Bit) -> Bit = _.
+
+test flip_on =
+  match flip(S(Z), Cons(Bit, Z, On, Nil(Bit))) {
+    Nil => Off;
+    Cons(m, b, tail) => negate(b);
+  }.
+
+test index_observed =
+  match exposed_index(S(Z), Cons(Bit, Z, On, Nil(Bit))) {
+    Z => Off;
+    S(pred) => class(On);
+  }.
+
+function nat_increment(n: Nat) -> Nat = 1 + n.
+function nat_precedence() -> Nat = 2 + 3 * 4.
+function int_quotient() -> Int = -7 / 3.
+function nat_saturating() -> Nat = 2 - 3.
+function apply_bit(f: Bit -> Bit, b: Bit) -> Bit = f(b).
+function local_bit(b: Bit) -> Bit = let x: Bit = b in x.
+
+theorem zero_plus(n: Nat) : Eq(Nat, 0 + n, n) = refl(Nat, n).
+theorem arithmetic() : Eq(Nat, nat_precedence, 14) = refl(Nat, 14).
+theorem signed_division() : Eq(Int, int_quotient, -2) = refl(Int, -2).
+theorem natural_subtraction() : Eq(Nat, nat_saturating, 0) = refl(Nat, 0).
+test lambda_application = apply_bit(function (b: Bit) => b, On).
+test lambda_inferred_match =
+  apply_bit(function (b: Bit) => match b { Off => Off; On => On; }, On).
+test let_binding = local_bit(On).
