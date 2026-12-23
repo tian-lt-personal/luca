@@ -7,6 +7,7 @@
 
 #include <gtest/gtest.h>
 
+#include <luca/dump.hpp>
 #include <luca/parser.hpp>
 
 namespace {
@@ -352,75 +353,87 @@ TEST(Parser, Parse_WithMixedOperators_ShouldPreservePrecedenceAssociativityAndRa
 }
 
 TEST(Parser, Parse_WithArithmeticOperators_ShouldPreserveOperatorsAndApplicationPrecedenceSucc) {
-  for (const auto& [spelling, kind] :
-       std::array{std::pair{"+", token_kind::plus}, std::pair{"-", token_kind::minus}, std::pair{"*", token_kind::star},
-                  std::pair{"/", token_kind::slash}, std::pair{"%", token_kind::percent}}) {
-    SCOPED_TRACE(spelling);
-    const auto program = parse_body(std::string("a ") + spelling + " b");
-    const auto& binary = node<ast::binary_expr>(test_body(program));
-    EXPECT_EQ(binary.op, kind);
-    EXPECT_EQ(name(program, binary.left), "a");
-    EXPECT_EQ(name(program, binary.right), "b");
+  for (std::string_view op : std::array{"+", "-", "*", "/", "%"}) {
+    SCOPED_TRACE(op);
+    const auto program = parse_body("a " + std::string(op) + " b");
+    EXPECT_EQ(luca::dump(program),
+              "prog\n"
+              "`-dcl[0]: test name=example\n"
+              "  `-body: bin op=" +
+                  std::string(op) +
+                  "\n"
+                  "    |-lhs: name val=a\n"
+                  "    `-rhs: name val=b\n");
   }
-  const auto program = parse_body("-f(x)");
-  const auto& unary = node<ast::unary_expr>(test_body(program));
-  EXPECT_TRUE(std::holds_alternative<ast::application_expr>(unary.operand.value));
+  EXPECT_EQ(luca::dump(parse_body("-f(x)")),
+            "prog\n"
+            "`-dcl[0]: test name=example\n"
+            "  `-body: un op=-\n"
+            "    `-arg: app\n"
+            "      |-func: name val=f\n"
+            "      `-arg[0]: name val=x\n");
 }
 
 TEST(Parser, Parse_WithBinaryOperatorPairs_ShouldRespectPrecedenceAndAssociativitySucc) {
   struct op {
     std::string_view spelling;
-    token_kind kind;
     int precedence;
   };
-  constexpr std::array operators{op{"+", token_kind::plus, 1}, op{"-", token_kind::minus, 1},
-                                 op{"*", token_kind::star, 2}, op{"/", token_kind::slash, 2},
-                                 op{"%", token_kind::percent, 2}};
+  constexpr std::array operators{op{"+", 1}, op{"-", 1}, op{"*", 2}, op{"/", 2}, op{"%", 2}};
   for (const auto& first : operators) {
     for (const auto& second : operators) {
       const auto source = "a " + std::string(first.spelling) + " b " + std::string(second.spelling) + " c";
       SCOPED_TRACE(source);
-      const auto program = parse_body(source);
-      const auto& root = node<ast::binary_expr>(test_body(program));
+      std::string expected = "prog\n`-dcl[0]: test name=example\n  `-body: bin op=";
       if (first.precedence >= second.precedence) {
-        EXPECT_EQ(root.op, second.kind);
-        EXPECT_EQ(name(program, root.right), "c");
-        const auto& nested = node<ast::binary_expr>(root.left);
-        EXPECT_EQ(nested.op, first.kind);
-        EXPECT_EQ(name(program, nested.left), "a");
-        EXPECT_EQ(name(program, nested.right), "b");
+        expected += std::string(second.spelling) + "\n    |-lhs: bin op=" + std::string(first.spelling) +
+                    "\n    | |-lhs: name val=a\n    | `-rhs: name val=b\n    `-rhs: name val=c\n";
       } else {
-        EXPECT_EQ(root.op, first.kind);
-        EXPECT_EQ(name(program, root.left), "a");
-        const auto& nested = node<ast::binary_expr>(root.right);
-        EXPECT_EQ(nested.op, second.kind);
-        EXPECT_EQ(name(program, nested.left), "b");
-        EXPECT_EQ(name(program, nested.right), "c");
+        expected += std::string(first.spelling) +
+                    "\n    |-lhs: name val=a\n    `-rhs: bin op=" + std::string(second.spelling) +
+                    "\n      |-lhs: name val=b\n      `-rhs: name val=c\n";
       }
+      EXPECT_EQ(luca::dump(parse_body(source)), expected);
     }
   }
 }
 
 TEST(Parser, Parse_WithArrowsAndParentheses_ShouldPreserveGroupingAndAssociativitySucc) {
-  auto program = parse_body("A -> B -> (x: C -> D) -> x");
-  const auto& outer = node<ast::arrow_expr>(test_body(program));
-  EXPECT_EQ(name(program, outer.domain), "A");
-  const auto& inner = node<ast::arrow_expr>(outer.codomain);
-  EXPECT_EQ(name(program, inner.domain), "B");
-  const auto& dependent = node<ast::dependent_arrow_expr>(inner.codomain);
-  EXPECT_EQ(name(program, dependent.parameter.name), "x");
-  EXPECT_TRUE(std::holds_alternative<ast::arrow_expr>(dependent.parameter.type.value));
-  EXPECT_EQ(name(program, dependent.codomain), "x");
-
-  program = parse_body("((x: A) -> x)(y) + (A -> B)");
-  const auto& plus = node<ast::binary_expr>(test_body(program));
-  const auto& app = node<ast::application_expr>(plus.left);
-  EXPECT_TRUE(std::holds_alternative<ast::dependent_arrow_expr>(node<ast::parenthesized_expr>(app.callee).inner.value));
-  EXPECT_TRUE(std::holds_alternative<ast::arrow_expr>(node<ast::parenthesized_expr>(plus.right).inner.value));
-
-  program = parse_body("(x) -> y");
-  const auto& arrow = node<ast::arrow_expr>(test_body(program));
-  EXPECT_EQ(name(program, node<ast::parenthesized_expr>(arrow.domain).inner), "x");
+  EXPECT_EQ(luca::dump(parse_body("A -> B -> (x: C -> D) -> x")),
+            "prog\n"
+            "`-dcl[0]: test name=example\n"
+            "  `-body: arr\n"
+            "    |-dom: name val=A\n"
+            "    `-cod: arr\n"
+            "      |-dom: name val=B\n"
+            "      `-cod: pi\n"
+            "        |-param: bnd name=x\n"
+            "        | `-ty: arr\n"
+            "        |   |-dom: name val=C\n"
+            "        |   `-cod: name val=D\n"
+            "        `-cod: name val=x\n");
+  EXPECT_EQ(luca::dump(parse_body("((x: A) -> x)(y) + (A -> B)")),
+            "prog\n"
+            "`-dcl[0]: test name=example\n"
+            "  `-body: bin op=+\n"
+            "    |-lhs: app\n"
+            "    | |-func: paren\n"
+            "    | | `-expr: pi\n"
+            "    | |   |-param: bnd name=x\n"
+            "    | |   | `-ty: name val=A\n"
+            "    | |   `-cod: name val=x\n"
+            "    | `-arg[0]: name val=y\n"
+            "    `-rhs: paren\n"
+            "      `-expr: arr\n"
+            "        |-dom: name val=A\n"
+            "        `-cod: name val=B\n");
+  EXPECT_EQ(luca::dump(parse_body("(x) -> y")),
+            "prog\n"
+            "`-dcl[0]: test name=example\n"
+            "  `-body: arr\n"
+            "    |-dom: paren\n"
+            "    | `-expr: name val=x\n"
+            "    `-cod: name val=y\n");
 }
 
 TEST(Parser, Parse_WithArrowFollowedByCompoundExpr_ShouldPreserveStructureSucc) {
@@ -474,28 +487,36 @@ TEST(Parser, Parse_WithNestedFunctionLetAndMatch_ShouldPreserveStructureSucc) {
   constexpr std::string_view source =
       "test t = function(a: Type, b: a) => let x: a = match b return a { C => b; } in x.";
   const auto program = luca::parse(std::string(source));
-  const auto& function = node<ast::function_expr>(test_body(program));
-  ASSERT_EQ(function.parameters.size(), 2);
-  EXPECT_EQ(name(program, function.parameters[0].name), "a");
-  EXPECT_EQ(name(program, function.parameters[1].name), "b");
-  const auto& let = node<ast::let_expr>(function.body);
-  EXPECT_EQ(name(program, let.binding.name), "x");
-  EXPECT_EQ(name(program, let.binding.type), "a");
-  EXPECT_EQ(name(program, let.body), "x");
-  const auto& match = node<ast::match_expr>(let.value);
-  EXPECT_FALSE(match.as_name);
-  EXPECT_FALSE(match.in);
-  ASSERT_EQ(match.branches.size(), 1);
-  EXPECT_TRUE(match.branches[0].parameters.empty());
-  expect_range(source, function.body.loc, "let x: a = match b return a { C => b; } in x");
+  EXPECT_EQ(luca::dump(program),
+            "prog\n"
+            "`-dcl[0]: test name=t\n"
+            "  `-body: lam\n"
+            "    |-param[0]: bnd name=a\n"
+            "    | `-ty: Type\n"
+            "    |-param[1]: bnd name=b\n"
+            "    | `-ty: name val=a\n"
+            "    `-body: let\n"
+            "      |-bind: bnd name=x\n"
+            "      | `-ty: name val=a\n"
+            "      |-val: match\n"
+            "      | |-scrut: name val=b\n"
+            "      | |-ret: name val=a\n"
+            "      | `-br[0]: br ctor=C flds=[]\n"
+            "      |   `-body: name val=b\n"
+            "      `-body: name val=x\n");
+  expect_range(source, node<ast::function_expr>(test_body(program)).body.loc,
+               "let x: a = match b return a { C => b; } in x");
 
-  const auto nested = parse_body("match let x: T = v in x in Family(i, j) return T {}");
-  const auto& nested_match = node<ast::match_expr>(test_body(nested));
-  EXPECT_TRUE(std::holds_alternative<ast::let_expr>(nested_match.scrutinee.value));
-  ASSERT_TRUE(nested_match.in);
-  ASSERT_EQ(nested_match.in->indices.size(), 2);
-  EXPECT_EQ(name(nested, nested_match.in->indices[1]), "j");
-  EXPECT_TRUE(nested_match.branches.empty());
+  EXPECT_EQ(luca::dump(parse_body("match let x: T = v in x in Family(i, j) return T {}")),
+            "prog\n"
+            "`-dcl[0]: test name=example\n"
+            "  `-body: match in=Family idxs=[i, j]\n"
+            "    |-scrut: let\n"
+            "    | |-bind: bnd name=x\n"
+            "    | | `-ty: name val=T\n"
+            "    | |-val: name val=v\n"
+            "    | `-body: name val=x\n"
+            "    `-ret: name val=T\n");
 }
 
 TEST(Parser, Parse_WithTemporarySourceAndLargeInteger_ShouldRetainSpellingSucc) {

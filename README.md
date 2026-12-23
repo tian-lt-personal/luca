@@ -6,9 +6,9 @@ in types and theorems, and let humans or AI agents implement programs and proofs
 that satisfy those specifications. LUCA uses Rocq for verification and emits
 modern C++ itself from its own core intermediate representation (IR).
 
-This branch is a new design with a lexer and surface AST parser for the
-[prototype grammar](src/luca.ebnf). Name resolution, type checking, Rocq
-integration, and C++ code generation are not implemented.
+This branch is a new design with a lexer, surface AST parser, and a resolved
+candidate core IR for the [prototype grammar](src/luca.ebnf). Full type
+elaboration, Rocq integration, and C++ code generation are not implemented.
 The first-stage research evaluates [C#](research/0002-dotnet-csharp-first-stage.md)
 and [OCaml](research/0003-ocaml-rocq-first-stage.md) compiler hosts and includes
 small integration experiments. A separate
@@ -124,6 +124,59 @@ such as parentheses and function bodies, is limited to 512 levels; exceeding
 it throws `luca::parse_error`. Flat operator and arrow chains do not count
 toward that limit. Parsing checks syntax only, not name binding, types,
 recursion, or proofs.
+
+## Candidate IR API
+
+Include `luca/ir.hpp` and call `luca::ir::lower(program)` with a parsed
+`luca::ast::program`. The returned module owns its source and immutable nodes;
+its term, local and global IDs are specific to that module and remain valid
+when it moves. Reacquire references and source views after moving it. Each
+source declaration retains its order, original name and byte range. Prelude
+names have distinct global identities. Definitions preserve their role and
+structural recursion parameter; inductives retain ordered parameters, indices,
+fields and constructor results. Products, lambdas, applications, lets,
+matches, arithmetic and literals are represented explicitly.
+
+Lowering resolves names with lexical scope, removes parentheses, expands an
+omitted non-indexed constructor result, checks branch constructor families,
+field counts and coverage, instantiates some match binders from annotations
+and declared call results, and infers some omitted motives from expected types.
+It resolves some `Nat` and `Int` arithmetic from local annotations, result
+types, calls and equality. Numeric literals retain their full decimal spelling.
+Inferred motives are provisional. Motives, binder types, universe contexts
+and instances, and some numeric types may remain unresolved. Source
+`Type` levels have distinct universe metavariables; no universe constraints
+have yet been solved. Forward references are not supported. Prelude names
+cannot be redeclared. Unsupported match coverage and expression nesting over
+512 levels produce `ir_error` diagnostics.
+
+The result is a **candidate**, not a type-checked core. In particular, lowering
+does not establish that constructor results have the right indices, matches
+have the right scrutinee type in general, theorem results are propositions,
+tests return `Bool`, or proofs are valid. It does not check conversion,
+universes, positivity, elimination rules or structural recursion guards.
+These obligations must be addressed before treating a snapshot as checked or
+lowering it to C++. A future Rocq translator must account for any inference it
+delegates to Rocq. Neither backend is implemented. A Rocq acceptance record
+must identify the exact snapshot and toolchain, and does not by itself
+establish C++ correspondence or sound proof erasure.
+
+`ir_error` derives from `diagnostic_error`; its source range can be rendered
+with `luca::render` just like a parse error.
+
+## Tree dumps
+
+Include `luca/dump.hpp` and call `luca::dump` with an AST program or an IR
+module to get a labeled ASCII tree. Labels use short forms such as `dcl`,
+`func`, `ctor`, `param`, `arg`, `pi` (dependent product), `mot` (motive), and
+`scrut` (scrutinee). The IR dump includes names, module-local binding
+identities, universe information and unresolved match and numeric
+metadata. An absent term type is omitted. Source ranges are not printed; use
+the nodes directly when checking locations. Dumps are for inspection and tests,
+not a stable serialization format.
+
+To bound recursion, trees deeper than `luca::max_dump_nesting` throw
+`std::length_error`.
 
 ## Build
 

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "luca/parser.hpp"
+#include "luca/utils.hpp"
 
 namespace luca {
 
@@ -31,19 +32,6 @@ token peek_next(parse_state& p) {
   if (!p.next) p.next = p.input.next();
   return *p.next;
 }
-
-struct nesting_guard {
-  explicit nesting_guard(parse_state& state) : p(state) {
-    if (p.expression_depth == max_expression_nesting) {
-      const auto current = peek(p);
-      throw parse_error(source_range{.begin = current.begin, .end = current.end}, "expression nesting limit exceeded");
-    }
-    ++p.expression_depth;
-  }
-  ~nesting_guard() { --p.expression_depth; }
-
-  parse_state& p;
-};
 
 token take(parse_state& p) {
   auto result = peek(p);
@@ -278,7 +266,12 @@ ast::expr& parse_match(parse_state& p) {
 }
 
 ast::expr& parse_expr(parse_state& p) {
-  nesting_guard depth{p};
+  detail::nesting_guard<max_expression_nesting> depth{p.expression_depth, [&] {
+                                                        const auto current = peek(p);
+                                                        return parse_error(
+                                                            source_range{.begin = current.begin, .end = current.end},
+                                                            "expression nesting limit exceeded");
+                                                      }};
   struct arrow_prefix {
     std::size_t begin;
     std::variant<ast::expr*, ast::binder> domain;
