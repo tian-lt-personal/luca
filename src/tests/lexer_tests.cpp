@@ -212,24 +212,24 @@ TEST(Lexer, Next_WithUnexpectedCharacters_ShouldRejectInputFail) {
 }
 
 TEST(Lexer, Next_WithFunctionDefinition_ShouldTokenizeSucc) {
-  expect_tokens("function add(x: Int, y: Int) -> Int = x + y.", {{token_kind::kw_function, "function"},
-                                                                 {token_kind::identifier, "add"},
-                                                                 {token_kind::left_paren, "("},
-                                                                 {token_kind::identifier, "x"},
-                                                                 {token_kind::colon, ":"},
-                                                                 {token_kind::identifier, "Int"},
-                                                                 {token_kind::comma, ","},
-                                                                 {token_kind::identifier, "y"},
-                                                                 {token_kind::colon, ":"},
-                                                                 {token_kind::identifier, "Int"},
-                                                                 {token_kind::right_paren, ")"},
-                                                                 {token_kind::arrow, "->"},
-                                                                 {token_kind::identifier, "Int"},
-                                                                 {token_kind::equals, "="},
-                                                                 {token_kind::identifier, "x"},
-                                                                 {token_kind::plus, "+"},
-                                                                 {token_kind::identifier, "y"},
-                                                                 {token_kind::dot, "."}});
+  expect_tokens("function add(x: Z, y: Z) -> Z = x + y.", {{token_kind::kw_function, "function"},
+                                                           {token_kind::identifier, "add"},
+                                                           {token_kind::left_paren, "("},
+                                                           {token_kind::identifier, "x"},
+                                                           {token_kind::colon, ":"},
+                                                           {token_kind::identifier, "Z"},
+                                                           {token_kind::comma, ","},
+                                                           {token_kind::identifier, "y"},
+                                                           {token_kind::colon, ":"},
+                                                           {token_kind::identifier, "Z"},
+                                                           {token_kind::right_paren, ")"},
+                                                           {token_kind::arrow, "->"},
+                                                           {token_kind::identifier, "Z"},
+                                                           {token_kind::equals, "="},
+                                                           {token_kind::identifier, "x"},
+                                                           {token_kind::plus, "+"},
+                                                           {token_kind::identifier, "y"},
+                                                           {token_kind::dot, "."}});
 }
 
 TEST(Lexer, Next_WithEmptyInput_ShouldReturnEndSucc) { expect_tokens("", {}); }

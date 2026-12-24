@@ -6,9 +6,9 @@ in types and theorems, and let humans or AI agents implement programs and proofs
 that satisfy those specifications. LUCA uses Rocq for verification and emits
 modern C++ itself from its own core intermediate representation (IR).
 
-This branch is a new design with a lexer and surface AST parser for the
-[prototype grammar](src/luca.ebnf). Name resolution, type checking, Rocq
-integration, and C++ code generation are not implemented.
+This branch is a new design with a lexer, surface AST parser, and a resolved
+candidate core IR for the [prototype grammar](src/luca.ebnf). Full type
+elaboration, Rocq integration, and C++ code generation are not implemented.
 The first-stage research evaluates [C#](research/0002-dotnet-csharp-first-stage.md)
 and [OCaml](research/0003-ocaml-rocq-first-stage.md) compiler hosts and includes
 small integration experiments. A separate
@@ -43,31 +43,6 @@ sorted sequence containing exactly the input elements. A proof must connect
 those properties to the actual implementation, not merely assert them. The
 language design and the translation to Rocq remain work in progress.
 
-## C++ and the verification boundary
-
-LUCA should provide explicit C++-backed language holes for operations that
-need native facilities or greater runtime efficiency. Their interface should
-state the types, preconditions, postconditions, and effects on which LUCA code
-may rely. Such code is outside Rocq's ordinary proof checking unless its
-behavior is separately modeled and verified. An unchecked contract is an
-assumption, not a proved fact; it should be visible in the verification
-result and in the trusted boundary of any theorem that depends on it.
-
-The relationship between the core IR translated for verification and the C++
-emitted from it is also a critical part of the design. Rocq checking proofs
-alone does not establish that either translation, the LUCA compiler and its
-runtime, foreign C++ code, or the C++ toolchain preserves the intended
-semantics. Integer representation and overflow, memory safety, exceptions,
-termination, and effects all need explicit semantics at this boundary.
-Efficiency is a goal to measure, not a property assumed from using C++.
-
-The long-term goal is to rule out specified classes of runtime errors and
-functional bugs through types and proofs. A guarantee applies only to the
-properties actually specified and proved, under the assumptions and trusted
-components involved. Proofs cannot by themselves establish that a
-specification captures every human intention or that unchecked native code and
-the execution environment behave as modeled.
-
 ## Initial milestones
 
 - Define a small core language and IR and their mapping to Rocq, including
@@ -80,50 +55,6 @@ the execution environment behave as modeled.
 - Define the native C++ boundary and make its assumptions explicit.
 - Extend the language and automation based on examples, verification needs,
   and measured runtime performance.
-
-## Parser API
-
-Include `luca/parser.hpp` and call `luca::parse(source)` to parse a complete
-program. `parse` takes a `std::string` by value; pass an lvalue to keep the
-source for diagnostics if parsing fails, or move it when it is no longer
-needed. The returned `luca::ast::program` owns the source and nodes and is
-movable. Expression references remain valid while the program owns the nodes,
-including after moves. Source views must be reacquired after a move.
-Declarations and expressions are variants; their nodes retain half-open byte
-ranges into the source, including the ranges of identifiers and integer
-literals. Use `luca::ast::source_text(program, loc)` to read a range, or
-`luca::ast::source_text(program)` to read the full source. See
-[`ast.hpp`](src/luca/ast.hpp) for the node types.
-
-All declarations, including inductives, end with `.`. Constructors and match
-branches end with `;`. For a non-indexed inductive, a constructor may omit its
-result type; it denotes the inductive applied to its uniform parameters. An
-indexed constructor needs an explicit result type. The parser retains omitted
-constructor types as absent and does not enforce this semantic rule.
-
-A match may omit `return` when its motive can be inferred; an explicit motive
-remains available for dependent matches. The AST retains its absence, and the
-parser does not perform inference or check whether a motive is needed.
-
-Invalid syntax throws `luca::parse_error`; invalid source bytes throw
-`luca::lexer_error`. Both provide an `offset()` in bytes and derive from
-`luca::diagnostic_error`. Render either error using the original source:
-
-```cpp
-try {
-  (void)luca::parse(source);
-} catch (const luca::diagnostic_error& error) {
-  std::cerr << luca::render(error.diag, source, "input.luca");
-}
-```
-
-The rendered line and column are one-based; columns and caret widths count
-bytes, so non-ASCII text may not align with terminal display columns. Control
-bytes other than tabs and CR appear as `?`. Recursive expression nesting,
-such as parentheses and function bodies, is limited to 512 levels; exceeding
-it throws `luca::parse_error`. Flat operator and arrow chains do not count
-toward that limit. Parsing checks syntax only, not name binding, types,
-recursion, or proofs.
 
 ## Build
 

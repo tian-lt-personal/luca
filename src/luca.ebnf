@@ -14,9 +14,9 @@
  *   infix + -          left
  *   ->                 right
  *   Group expressions using this table.
- * - Arithmetic: The prelude provides unbounded Nat and Int. Decimal literals
+ * - Arithmetic: The prelude provides unbounded Nat and Z. Decimal literals
  *   and operators require a unique numeric type; there are no implicit conversions.
- *   Unary + accepts either type; unary - accepts Int. Nat subtraction saturates at 0.
+ *   Unary + accepts either type; unary - accepts Z. Nat subtraction saturates at 0.
  *   Division truncates toward zero; x / 0 is 0 and x % 0 is x.
  *   Rocq uses Nat.add/sub/mul/div/modulo and Z.add/sub/mul/quot/rem/opp.
  * - Inductives: Parameters are uniform; products after the colon define indices.
@@ -27,7 +27,7 @@
  * - Recursion: decreases names the structurally recursive parameter.
  * - Constants: Functions and theorems with () are referenced by name.
  * - Checks: Theorem bodies prove propositions; tests return Bool and pass on
- *   BTrue.
+ *   True.
  *)
 
 (* Lexing *)
@@ -74,7 +74,7 @@ unary_operator = "+" | "-" ;
 application   = atom, { "(", expression, { ",", expression }, ")" } ;
 atom          = identifier | integer_literal | "Type" | "Prop" | "(", expression, ")" ;
 
-(* Examples use prelude Nat, Zero, Succ, Int, Bool, BFalse, BTrue, Eq, and refl.
+(* Examples use prelude Nat, Zero, Succ, Z, Bool, False, True, Eq, and refl.
 
 inductive Maybe(A: Type) : Type {
   None;
@@ -88,8 +88,8 @@ inductive Vec(A: Type) : (n: Nat) -> Type {
 
 function negate(b: Bool) -> Bool =
   match b {
-    BFalse => BTrue;
-    BTrue => BFalse;
+    False => True;
+    True => False;
   }.
 
 function increment(n: Nat) -> Nat = n + 1.
@@ -103,15 +103,15 @@ function flip(n: Nat, xs: Vec(Bool, n)) -> Vec(Bool, n) decreases xs =
 theorem flip_nil() : Eq(Vec(Bool, Zero), flip(Zero, Nil(Bool)), Nil(Bool)) =
   refl(Vec(Bool, Zero), Nil(Bool)).
 
-theorem arithmetic_precedence() : Eq(Int, 2 + 3 * 4, 14) = refl(Int, 14).
-theorem negative_division() : Eq(Int, -7 / 3, -2) = refl(Int, -2).
+theorem arithmetic_precedence() : Eq(Z, 2 + 3 * 4, 14) = refl(Z, 14).
+theorem negative_division() : Eq(Z, -7 / 3, -2) = refl(Z, -2).
 theorem natural_subtraction() : Eq(Nat, 2 - 3, 0) = refl(Nat, 0).
 
-test negate_false_is_true = negate(BFalse).
+test negate_false_is_true = negate(False).
 
 test flip_true =
-  match flip(Succ(Zero), Cons(Bool, Zero, BTrue, Nil(Bool))) {
-    Nil => BFalse;
+  match flip(Succ(Zero), Cons(Bool, Zero, True, Nil(Bool))) {
+    Nil => False;
     Cons(m, b, tail) => negate(b);
   }.
 *)
