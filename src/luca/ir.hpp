@@ -54,7 +54,7 @@ struct universe_context {
 };
 
 enum class global_kind { builtin, inductive, ctor, definition };
-enum class builtin { nat, zero, succ, integer, boolean, bfalse, btrue, equality, refl, congruence };
+enum class builtin { nat, zero, succ, Z, boolean, false_, true_, equality, refl, congruence };
 struct global {
   std::string name;
   global_kind kind;
@@ -101,7 +101,7 @@ struct let {
   term_id body;
 };
 
-enum class numeric_type { nat, integer };
+enum class numeric_type { nat, Z };
 struct literal {
   std::string digits;
   std::optional<numeric_type> type;

@@ -80,7 +80,7 @@ TEST(Dump, Dump_WithEmptyCaseAndInferredMotive_ShouldPrintIrTreeSucc) {
 
 TEST(Dump, Dump_WithExplicitMotiveAndUnresolvedNumericType_ShouldShowMetadataSucc) {
   const auto match_ast =
-      luca::parse("function f(b: Bool) -> Bool = match b as z return Bool { BFalse => BTrue; BTrue => BFalse; }.");
+      luca::parse("function f(b: Bool) -> Bool = match b as z return Bool { False => True; True => False; }.");
   const auto explicit_match = luca::ir::lower(match_ast);
   EXPECT_EQ(luca::dump(explicit_match),
             "mod\n"
@@ -94,10 +94,10 @@ TEST(Dump, Dump_WithExplicitMotiveAndUnresolvedNumericType_ShouldShowMetadataSuc
             "    | |-subj: bnd name=z#l1\n"
             "    | | `-ty: glob name=Bool#g4 inst=?\n"
             "    | `-res: glob name=Bool#g4 inst=?\n"
-            "    |-br[0]: br ctor=BFalse#g5\n"
-            "    | `-body: glob name=BTrue#g6 inst=?\n"
-            "    `-br[1]: br ctor=BTrue#g6\n"
-            "      `-body: glob name=BFalse#g5 inst=?\n");
+            "    |-br[0]: br ctor=False#g5\n"
+            "    | `-body: glob name=True#g6 inst=?\n"
+            "    `-br[1]: br ctor=True#g6\n"
+            "      `-body: glob name=False#g5 inst=?\n");
   const auto numeric_ast = luca::parse("test t = 1 + 2.");
   EXPECT_EQ(luca::dump(luca::ir::lower(numeric_ast)),
             "mod\n"

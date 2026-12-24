@@ -51,13 +51,13 @@ class builder {
     families_.emplace(nat_.index, family_info{0, {}, {zero, succ}, {}, {}});
     constructors_.emplace(zero.index, constructor_info{nat_, {}, {}, std::nullopt});
     constructors_.emplace(succ.index, constructor_info{nat_, {std::nullopt}, {}, std::nullopt});
-    primitive("Int", builtin::integer);
+    primitive("Z", builtin::Z);
     boolean_ = primitive("Bool", builtin::boolean);
-    auto bfalse = primitive("BFalse", builtin::bfalse, boolean_);
-    auto btrue = primitive("BTrue", builtin::btrue, boolean_);
-    families_.emplace(boolean_.index, family_info{0, {}, {bfalse, btrue}, {}, {}});
-    constructors_.emplace(bfalse.index, constructor_info{boolean_, {}, {}, std::nullopt});
-    constructors_.emplace(btrue.index, constructor_info{boolean_, {}, {}, std::nullopt});
+    auto false_ctor = primitive("False", builtin::false_, boolean_);
+    auto true_ctor = primitive("True", builtin::true_, boolean_);
+    families_.emplace(boolean_.index, family_info{0, {}, {false_ctor, true_ctor}, {}, {}});
+    constructors_.emplace(false_ctor.index, constructor_info{boolean_, {}, {}, std::nullopt});
+    constructors_.emplace(true_ctor.index, constructor_info{boolean_, {}, {}, std::nullopt});
     auto equality = primitive("Eq", builtin::equality);
     auto refl = primitive("refl", builtin::refl, equality);
     families_.emplace(equality.index, family_info{2, {std::nullopt}, {refl}, {}, {}});
@@ -331,7 +331,7 @@ class builder {
     for (auto group = groups.rbegin(); group != groups.rend(); ++group)
       args.insert(args.end(), group->begin(), group->end());
     auto primitive = result_.get(id).primitive;
-    if ((primitive == builtin::bfalse || primitive == builtin::btrue) && args.empty())
+    if ((primitive == builtin::false_ || primitive == builtin::true_) && args.empty())
       return family_application{boolean_, {}, {}};
     if ((primitive == builtin::zero && args.empty()) || (primitive == builtin::succ && args.size() == 1))
       return family_application{nat_, {}, {}};
@@ -622,7 +622,7 @@ class builder {
     if (!ref) return std::nullopt;
     const auto primitive = result_.get(ref->id).primitive;
     if (primitive == builtin::nat) return numeric_type::nat;
-    if (primitive == builtin::integer) return numeric_type::integer;
+    if (primitive == builtin::Z) return numeric_type::Z;
     return std::nullopt;
   }
 
@@ -640,7 +640,7 @@ class builder {
                                                                                   : std::nullopt;
                             },
                             [&](const arithmetic& x) -> std::optional<numeric_type> {
-                              if (x.op == arithmetic_op::negative) return numeric_type::integer;
+                              if (x.op == arithmetic_op::negative) return numeric_type::Z;
                               if (x.type) return x.type;
                               std::optional<numeric_type> hint;
                               for (auto operand : x.operands) {

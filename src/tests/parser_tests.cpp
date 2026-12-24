@@ -91,7 +91,7 @@ inductive Vec(A: Type) : (n: Nat) -> Type {
   Cons(n: Nat, head: A, tail: Vec(A, n)) : Vec(A, Succ(n));
 }.
 function negate(b: Bool) -> Bool =
-  match b { BFalse => BTrue; BTrue => BFalse; }.
+  match b { False => True; True => False; }.
 function increment(n: Nat) -> Nat = n + 1.
 function flip(n: Nat, xs: Vec(Bool, n)) -> Vec(Bool, n) decreases xs =
   match xs as ys in Vec(k) return Vec(Bool, k) {
@@ -100,12 +100,12 @@ function flip(n: Nat, xs: Vec(Bool, n)) -> Vec(Bool, n) decreases xs =
   }.
 theorem flip_nil() : Eq(Vec(Bool, Zero), flip(Zero, Nil(Bool)), Nil(Bool)) =
   refl(Vec(Bool, Zero), Nil(Bool)).
-theorem arithmetic_precedence() : Eq(Int, 2 + 3 * 4, 14) = refl(Int, 14).
-theorem negative_division() : Eq(Int, -7 / 3, -2) = refl(Int, -2).
+theorem arithmetic_precedence() : Eq(Z, 2 + 3 * 4, 14) = refl(Z, 14).
+theorem negative_division() : Eq(Z, -7 / 3, -2) = refl(Z, -2).
 theorem natural_subtraction() : Eq(Nat, 2 - 3, 0) = refl(Nat, 0).
-test negate_false_is_true = negate(BFalse).
-test flip_true = match flip(Succ(Zero), Cons(Bool, Zero, BTrue, Nil(Bool))) {
-  Nil => BFalse;
+test negate_false_is_true = negate(False).
+test flip_true = match flip(Succ(Zero), Cons(Bool, Zero, True, Nil(Bool))) {
+  Nil => False;
   Cons(m, b, tail) => negate(b);
 }.
 )";
@@ -267,8 +267,8 @@ test next=A.)";
 }
 
 TEST(Parser, Parse_WithNestedBraces_ShouldSeparateInductiveAndMatchBodiesSucc) {
-  constexpr std::string_view source = R"(inductive X:match b {BFalse=>Type;BTrue=>Type;} {A;}.
-test t=match a {A=>match b {BFalse=>BFalse;BTrue=>BTrue;};}.)";
+  constexpr std::string_view source = R"(inductive X:match b {False=>Type;True=>Type;} {A;}.
+test t=match a {A=>match b {False=>False;True=>True;};}.)";
   const auto program = luca::parse(std::string(source));
   ASSERT_EQ(program.dcls.size(), 2);
   const auto& inductive = std::get<ast::inductive_dcl>(program.dcls[0]);

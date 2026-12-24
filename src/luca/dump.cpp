@@ -245,7 +245,7 @@ std::string universe_instance(const std::optional<std::vector<ir::universe_level
 
 std::string_view numeric(const std::optional<ir::numeric_type>& type) {
   if (!type) return "?";
-  return *type == ir::numeric_type::nat ? "Nat" : "Int";
+  return *type == ir::numeric_type::nat ? "Nat" : "Z";
 }
 
 std::string_view spelling(ir::arithmetic_op op) {
