@@ -66,11 +66,10 @@ struct references {
 
 class names {
  public:
-  explicit names(const ir::module& module)
-      : module_{module}, globals_(module.global_count()), locals_(module.local_count()) {
+  explicit names(const ir::core_module& mod) : mod_{mod}, globals_(mod.global_count()), locals_(mod.local_count()) {
     nameset protected_globals, protected_schemes;
-    for (std::size_t i = 0; i < module_.global_count(); ++i) {
-      const auto& global = module_.get(ir::global_id{i});
+    for (std::size_t i = 0; i < mod_.global_count(); ++i) {
+      const auto& global = mod_.get(ir::global_id{i});
       if (!global.primitive && valid_name(global.name)) {
         protected_globals.insert(global.name);
         if (global.kind == ir::global_kind::inductive)
@@ -78,8 +77,8 @@ class names {
       }
     }
     nameset used, used_schemes;
-    for (std::size_t i = 0; i < module_.global_count(); ++i) {
-      const auto& global = module_.get(ir::global_id{i});
+    for (std::size_t i = 0; i < mod_.global_count(); ++i) {
+      const auto& global = mod_.get(ir::global_id{i});
       if (global.primitive) continue;
       auto name = global.name;
       const bool inductive = global.kind == ir::global_kind::inductive;
@@ -96,23 +95,23 @@ class names {
         for (auto suffix : ir::scheme_suffixes) used_schemes.insert(name + std::string(suffix));
       globals_[i] = std::move(name);
     }
-    for (std::size_t i = 0; i < module_.local_count(); ++i) {
-      const auto& name = module_.get(ir::local_id{i}).name;
+    for (std::size_t i = 0; i < mod_.local_count(); ++i) {
+      const auto& name = mod_.get(ir::local_id{i}).name;
       if (!name.empty()) protected_locals_.insert(name);
     }
-    for (const auto& declaration : module_.declarations()) {
+    for (const auto& declaration : mod_.declarations()) {
       std::visit(detail::cases{[&](const ir::inductive& ind) { inductive(ind); },
                                [&](const ir::definition& def) { definition(def); }},
                  declaration);
     }
-    for (std::size_t i = 0; i < module_.global_count(); ++i) used.insert(module_.get(ir::global_id{i}).name);
+    for (std::size_t i = 0; i < mod_.global_count(); ++i) used.insert(mod_.get(ir::global_id{i}).name);
     module_name_ = fresh("Luca", used);
   }
 
   const std::string& global(ir::global_id id) const { return globals_.at(id.index); }
   const std::string& local(ir::local_id id) const {
     const auto& result = locals_.at(id.index);
-    if (result.empty()) throw emit_error{module_.get(id).loc.value_or(source_range{}), "unbound local in IR"};
+    if (result.empty()) throw emit_error{mod_.get(id).loc.value_or(source_range{}), "unbound local in IR"};
     return result;
   }
   const std::string& module_name() const { return module_name_; }
@@ -121,17 +120,17 @@ class names {
   using env = std::flat_map<std::size_t, std::string>;
 
   void collect(ir::term_id id, references& result) {
-    const auto& node = module_.get(id);
+    const auto& node = mod_.get(id);
     detail::nesting_guard<max_emit_nesting> guard{
         depth_, [&] { return emit_error{node.loc, "emission nesting limit exceeded"}; }};
     std::visit(detail::cases{[&](const ir::local_ref& x) { result.locals.insert(x.id.index); },
                              [&](const ir::global_ref& x) { result.globals.insert(x.id.index); },
                              [&](const ir::product& x) {
-                               if (module_.get(x.parameter).type) collect(*module_.get(x.parameter).type, result);
+                               if (mod_.get(x.parameter).type) collect(*mod_.get(x.parameter).type, result);
                                collect(x.body, result);
                              },
                              [&](const ir::lambda& x) {
-                               if (module_.get(x.parameter).type) collect(*module_.get(x.parameter).type, result);
+                               if (mod_.get(x.parameter).type) collect(*mod_.get(x.parameter).type, result);
                                collect(x.body, result);
                              },
                              [&](const ir::application& x) {
@@ -139,7 +138,7 @@ class names {
                                for (auto arg : x.arguments) collect(arg, result);
                              },
                              [&](const ir::let& x) {
-                               if (module_.get(x.binding).type) collect(*module_.get(x.binding).type, result);
+                               if (mod_.get(x.binding).type) collect(*mod_.get(x.binding).type, result);
                                collect(x.value, result);
                                collect(x.body, result);
                              },
@@ -172,7 +171,7 @@ class names {
       if (found != scope.end()) unavailable.insert(found->second);
     }
     if (current_ && needed.globals.contains(current_->index)) unavailable.insert(global(*current_));
-    const auto& local = module_.get(id);
+    const auto& local = mod_.get(id);
     auto name = locals_.at(id.index);
     if (!name.empty()) {
       if (unavailable.contains(name))
@@ -192,17 +191,17 @@ class names {
                 bool include_types = true) {
     nameset group;
     for (std::size_t i = 0; i < params.size(); ++i) {
-      if (include_types && module_.get(params[i]).type) walk(*module_.get(params[i]).type, scope);
+      if (include_types && mod_.get(params[i]).type) walk(*mod_.get(params[i]).type, scope);
       auto remaining = tail;
       if (include_types)
         for (std::size_t j = i + 1; j < params.size(); ++j)
-          if (module_.get(params[j]).type) remaining.push_back(*module_.get(params[j]).type);
+          if (mod_.get(params[j]).type) remaining.push_back(*mod_.get(params[j]).type);
       bind(params[i], scope, group, remaining);
     }
   }
 
   void walk(ir::term_id id, const env& outer) {
-    const auto& node = module_.get(id);
+    const auto& node = mod_.get(id);
     detail::nesting_guard<max_emit_nesting> guard{
         depth_, [&] { return emit_error{node.loc, "emission nesting limit exceeded"}; }};
     std::visit(detail::cases{[&](const ir::product& x) {
@@ -220,7 +219,7 @@ class names {
                                for (auto arg : x.arguments) walk(arg, outer);
                              },
                              [&](const ir::let& x) {
-                               if (module_.get(x.binding).type) walk(*module_.get(x.binding).type, outer);
+                               if (mod_.get(x.binding).type) walk(*mod_.get(x.binding).type, outer);
                                walk(x.value, outer);
                                auto scope = outer;
                                nameset group;
@@ -258,11 +257,11 @@ class names {
     current_ = ind.id;
     std::vector<ir::term_id> tail{ind.result_sort};
     for (auto index : ind.indices)
-      if (module_.get(index).type) tail.push_back(*module_.get(index).type);
+      if (mod_.get(index).type) tail.push_back(*mod_.get(index).type);
     for (const auto& ctor : ind.constructors) {
       tail.push_back(ctor.result_type);
       for (auto field : ctor.fields)
-        if (module_.get(field).type) tail.push_back(*module_.get(field).type);
+        if (mod_.get(field).type) tail.push_back(*mod_.get(field).type);
     }
     env parameters;
     bindings(ind.parameters, parameters, tail);
@@ -284,7 +283,7 @@ class names {
     walk(def.body, scope);
   }
 
-  const ir::module& module_;
+  const ir::core_module& mod_;
   std::vector<std::string> globals_;
   std::vector<std::string> locals_;
   nameset protected_locals_;
@@ -295,8 +294,8 @@ class names {
 
 class v_emitter {
  public:
-  explicit v_emitter(const ir::module& module) : module_{module}, names_{module} {
-    for (const auto& declaration : module_.declarations())
+  explicit v_emitter(const ir::core_module& mod) : mod_{mod}, names_{mod} {
+    for (const auto& declaration : mod_.declarations())
       if (const auto* ind = std::get_if<ir::inductive>(&declaration)) inductives_.emplace(ind->id.index, ind);
   }
 
@@ -306,7 +305,7 @@ class v_emitter {
         "Set Elimination Schemes.\n"
         "Set Universe Polymorphism.\n\nModule " +
         names_.module_name() + ".\n\n";
-    for (const auto& declaration : module_.declarations()) {
+    for (const auto& declaration : mod_.declarations()) {
       universes_.clear();
       auto text = std::visit(detail::cases{[&](const ir::inductive& x) { return inductive(x); },
                                            [&](const ir::definition& x) { return definition(x); }},
@@ -328,13 +327,13 @@ class v_emitter {
   [[noreturn]] static void fail(source_range loc, std::string_view message) { throw emit_error{loc, message}; }
 
   std::string binder(ir::local_id id) {
-    const auto& local = module_.get(id);
+    const auto& local = mod_.get(id);
     if (!local.type) fail(local.loc.value_or(source_range{}), "cannot emit an untyped binder");
     return "(" + names_.local(id) + " : " + term(*local.type) + ")";
   }
 
   std::string global(ir::global_id id, source_range loc) const {
-    const auto& value = module_.get(id);
+    const auto& value = mod_.get(id);
     if (!value.primitive) {
       if (current_ && *current_ == id) return names_.global(id);
       if (current_inductive_ && value.family && *value.family == *current_inductive_)
@@ -367,7 +366,7 @@ class v_emitter {
   }
 
   std::pair<std::size_t, std::size_t> family_arity(ir::global_id id, source_range loc) const {
-    const auto& family = module_.get(id);
+    const auto& family = mod_.get(id);
     if (family.primitive == ir::builtin::nat || family.primitive == ir::builtin::boolean) return {0, 0};
     if (family.primitive == ir::builtin::equality) return {2, 1};
     auto found = inductives_.find(id.index);
@@ -449,7 +448,7 @@ class v_emitter {
     if (value.return_motive.result) out += " return " + term(*value.return_motive.result);
     out += " with";
     for (const auto& branch : value.branches) {
-      if (module_.get(branch.ctor).family != value.family) fail(branch.loc, "constructor belongs to another family");
+      if (mod_.get(branch.ctor).family != value.family) fail(branch.loc, "constructor belongs to another family");
       out += " | @" + global(branch.ctor, branch.loc);
       for (std::size_t i = 0; i < parameters; ++i) out += " _";
       for (auto field : branch.fields) out += " (_ as " + names_.local(field) + ")";
@@ -459,7 +458,7 @@ class v_emitter {
   }
 
   std::string term(ir::term_id id) {
-    const auto& node = module_.get(id);
+    const auto& node = mod_.get(id);
     detail::nesting_guard<max_emit_nesting> guard{
         depth_, [&] { return emit_error{node.loc, "emission nesting limit exceeded"}; }};
     return std::visit(
@@ -478,7 +477,7 @@ class v_emitter {
               return out + ")";
             },
             [&](const ir::let& x) {
-              const auto& local = module_.get(x.binding);
+              const auto& local = mod_.get(x.binding);
               if (!local.type) fail(node.loc, "cannot emit an untyped let");
               return "(let " + names_.local(x.binding) + " : " + term(*local.type) + " := " + term(x.value) + " in " +
                      term(x.body) + ")";
@@ -540,7 +539,7 @@ class v_emitter {
     return out;
   }
 
-  const ir::module& module_;
+  const ir::core_module& mod_;
   names names_;
   std::flat_map<std::size_t, const ir::inductive*> inductives_;
   std::flat_set<std::size_t> universes_;
@@ -551,6 +550,6 @@ class v_emitter {
 
 }  // namespace
 
-std::string emit_v(const ir::module& module) { return v_emitter{module}.emit(); }
+std::string emit_v(const ir::core_module& mod) { return v_emitter{mod}.emit(); }
 
 }  // namespace luca

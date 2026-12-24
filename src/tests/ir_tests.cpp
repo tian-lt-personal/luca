@@ -14,15 +14,15 @@ namespace {
 namespace ir = luca::ir;
 
 template <class T>
-const T& value(const ir::module& program, ir::term_id id) {
+const T& value(const ir::core_module& program, ir::term_id id) {
   return std::get<T>(program.get(id).value);
 }
 
-const ir::definition& definition(const ir::module& program, std::size_t index) {
+const ir::definition& definition(const ir::core_module& program, std::size_t index) {
   return std::get<ir::definition>(program.declarations().at(index));
 }
 
-const ir::inductive& inductive(const ir::module& program, std::size_t index) {
+const ir::inductive& inductive(const ir::core_module& program, std::size_t index) {
   return std::get<ir::inductive>(program.declarations().at(index));
 }
 

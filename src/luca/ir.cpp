@@ -65,7 +65,7 @@ class builder {
     primitive("cong", builtin::congruence);
   }
 
-  luca::ir::module build() {
+  luca::ir::core_module build() {
     for (const auto& decl : source_.dcls) {
       std::visit(luca::detail::cases{[&](const ast::inductive_dcl& d) { add_inductive(d); },
                                      [&](const ast::function_dcl& d) {
@@ -762,7 +762,7 @@ class builder {
   }
 
   const ast::program& source_;
-  luca::ir::module result_;
+  luca::ir::core_module result_;
   std::flat_map<std::string, global_id> globals_;
   std::flat_set<std::string> scheme_names_;
   std::flat_map<std::size_t, family_info> families_;
@@ -782,6 +782,6 @@ class builder {
 
 }  // namespace detail
 
-luca::ir::module lower(const ast::program& program) { return detail::builder{program}.build(); }
+luca::ir::core_module lower(const ast::program& program) { return detail::builder{program}.build(); }
 
 }  // namespace luca::ir

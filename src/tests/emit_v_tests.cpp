@@ -15,8 +15,8 @@ namespace {
 
 std::string emit(std::string source) {
   auto ast = luca::parse(std::move(source));
-  auto module = luca::ir::lower(ast);
-  return luca::emit_v(module);
+  auto mod = luca::ir::lower(ast);
+  return luca::emit_v(mod);
 }
 
 TEST(EmitV, Emit_WithSimpleDefinitions_ShouldPreserveNamesAndBuiltinsSucc) {
@@ -79,9 +79,9 @@ function f(x: Bool) -> Bool = let x: Bool = x in Luca(x).
 TEST(EmitV, Emit_WithUnresolvedNumber_ShouldReportSourceLocationFail) {
   constexpr std::string_view source = "function ambiguous(A: Type) -> A = 1.";
   auto ast = luca::parse(std::string(source));
-  auto module = luca::ir::lower(ast);
+  auto mod = luca::ir::lower(ast);
   try {
-    (void)luca::emit_v(module);
+    (void)luca::emit_v(mod);
     FAIL() << "expected an emission error";
   } catch (const luca::emit_error& error) {
     EXPECT_EQ(error.diag.message, "unresolved numeric type");
@@ -91,12 +91,12 @@ TEST(EmitV, Emit_WithUnresolvedNumber_ShouldReportSourceLocationFail) {
 
 TEST(EmitV, Emit_WithSharedUniverseMeta_ShouldPreserveItsIdentitySucc) {
   auto ast = luca::parse("function f(A: Type) -> Type = A.");
-  auto module = luca::ir::lower(ast);
-  const auto& definition = std::get<luca::ir::definition>(module.declarations().front());
-  const auto parameter_type = *module.get(definition.parameters.front()).type;
-  auto& result = const_cast<luca::ir::term&>(module.get(definition.result_type));
-  std::get<luca::ir::sort>(result.value).level = std::get<luca::ir::sort>(module.get(parameter_type).value).level;
-  auto output = luca::emit_v(module);
+  auto mod = luca::ir::lower(ast);
+  const auto& definition = std::get<luca::ir::definition>(mod.declarations().front());
+  const auto parameter_type = *mod.get(definition.parameters.front()).type;
+  auto& result = const_cast<luca::ir::term&>(mod.get(definition.result_type));
+  std::get<luca::ir::sort>(result.value).level = std::get<luca::ir::sort>(mod.get(parameter_type).value).level;
+  auto output = luca::emit_v(mod);
   EXPECT_NE(output.find("Universe luca_u0."), std::string::npos);
   const auto first = output.find("Type@{luca_u0}");
   ASSERT_NE(first, std::string::npos);
@@ -107,9 +107,9 @@ TEST(EmitV, Emit_WithSharedUniverseMeta_ShouldPreserveItsIdentitySucc) {
 TEST(EmitV, Emit_WithConstructorReferencedInItsInductive_ShouldReportUnsupportedFail) {
   constexpr std::string_view source = "inductive Node : Type { Leaf; Tagged(p: Eq(Node, Leaf, Leaf)); }.";
   auto ast = luca::parse(std::string(source));
-  auto module = luca::ir::lower(ast);
+  auto mod = luca::ir::lower(ast);
   try {
-    (void)luca::emit_v(module);
+    (void)luca::emit_v(mod);
     FAIL() << "expected an emission error";
   } catch (const luca::emit_error& error) {
     EXPECT_EQ(error.diag.message, "cannot reference a constructor while its inductive is being declared");
@@ -119,11 +119,11 @@ TEST(EmitV, Emit_WithConstructorReferencedInItsInductive_ShouldReportUnsupported
 
 TEST(EmitV, Emit_WithExplicitUniverseContext_ShouldRejectRatherThanDiscardFail) {
   auto ast = luca::parse("function f() -> Bool = True.");
-  auto module = luca::ir::lower(ast);
-  auto& declaration = const_cast<luca::ir::declaration&>(module.declarations().front());
+  auto mod = luca::ir::lower(ast);
+  auto& declaration = const_cast<luca::ir::declaration&>(mod.declarations().front());
   std::get<luca::ir::definition>(declaration).universes = luca::ir::universe_context{};
   try {
-    (void)luca::emit_v(module);
+    (void)luca::emit_v(mod);
     FAIL() << "expected an emission error";
   } catch (const luca::emit_error& error) {
     EXPECT_EQ(error.diag.message, "explicit universe contexts are not supported");
@@ -132,12 +132,12 @@ TEST(EmitV, Emit_WithExplicitUniverseContext_ShouldRejectRatherThanDiscardFail) 
 
 TEST(EmitV, Emit_WithExplicitUniverseInstance_ShouldRejectRatherThanDiscardFail) {
   auto ast = luca::parse("function f() -> Bool = True.");
-  auto module = luca::ir::lower(ast);
-  const auto& definition = std::get<luca::ir::definition>(module.declarations().front());
-  auto& term = const_cast<luca::ir::term&>(module.get(definition.body));
+  auto mod = luca::ir::lower(ast);
+  const auto& definition = std::get<luca::ir::definition>(mod.declarations().front());
+  auto& term = const_cast<luca::ir::term&>(mod.get(definition.body));
   std::get<luca::ir::global_ref>(term.value).universe_instance = std::vector<luca::ir::universe_level>{};
   try {
-    (void)luca::emit_v(module);
+    (void)luca::emit_v(mod);
     FAIL() << "expected an emission error";
   } catch (const luca::emit_error& error) {
     EXPECT_EQ(error.diag.message, "explicit universe instances are not supported");

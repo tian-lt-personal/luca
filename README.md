@@ -46,9 +46,9 @@ language design and the translation to Rocq remain work in progress.
 
 ## Build
 
-Install CMake 3.21 or later, a C++23 compiler, and vcpkg. Set `VCPKG_ROOT` to
-the vcpkg installation directory. On Windows, install Visual Studio with the
-C++ workload and Windows SDK.
+Install CMake 3.21 or later, a C++23 compiler and standard library, and vcpkg.
+Set `VCPKG_ROOT` to the vcpkg installation directory. On Windows, install
+Visual Studio with the C++ workload and Windows SDK.
 
 From the repository root, configure, build, and run tests:
 
