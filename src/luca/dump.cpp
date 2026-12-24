@@ -37,7 +37,7 @@ class tree_printer {
  protected:
   template <class F>
   void child(std::string_view role, bool last, F&& print) {
-    if (prefix_.size() / 2 >= max_dump_nesting) throw std::length_error("dump nesting limit exceeded");
+    if (prefix_.size() / 2 >= max_dump_nesting) throw std::length_error{"dump nesting limit exceeded"};
     output_ += std::format("{}{}{}: ", prefix_, last ? "`-" : "|-", role);
     auto size = prefix_.size();
     prefix_ += last ? "  " : "| ";
@@ -53,7 +53,7 @@ class tree_printer {
 
 class ast_printer : private tree_printer {
  public:
-  explicit ast_printer(const ast::program& program) : program_(program) {}
+  explicit ast_printer(const ast::program& program) : program_{program} {}
 
   std::string run() {
     output_ += "prog\n";
@@ -270,7 +270,7 @@ std::string_view spelling(ir::arithmetic_op op) {
 
 class ir_printer : private tree_printer {
  public:
-  explicit ir_printer(const ir::module& program) : program_(program) {}
+  explicit ir_printer(const ir::core_module& program) : program_{program} {}
 
   std::string run() {
     output_ += "mod\n";
@@ -460,12 +460,12 @@ class ir_printer : private tree_printer {
                term.value);
   }
 
-  const ir::module& program_;
+  const ir::core_module& program_;
 };
 
 }  // namespace
 
-std::string dump(const ast::program& program) { return ast_printer(program).run(); }
-std::string dump(const ir::module& program) { return ir_printer(program).run(); }
+std::string dump(const ast::program& program) { return ast_printer{program}.run(); }
+std::string dump(const ir::core_module& program) { return ir_printer{program}.run(); }
 
 }  // namespace luca

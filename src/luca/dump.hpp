@@ -8,13 +8,13 @@ namespace ast {
 struct program;
 }
 namespace ir {
-class module;
+class core_module;
 }
 
 // Deeper trees throw std::length_error.
 inline constexpr std::size_t max_dump_nesting = 1024;
 
-[[nodiscard]] std::string dump(const ast::program& program);
-[[nodiscard]] std::string dump(const ir::module& program);
+std::string dump(const ast::program& program);
+std::string dump(const ir::core_module& program);
 
 }  // namespace luca

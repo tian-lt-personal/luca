@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -13,7 +14,9 @@
 
 namespace luca::ir {
 
-// IDs are local to a module and remain valid when it moves.
+inline constexpr std::array<std::string_view, 4> scheme_suffixes{"_ind", "_rec", "_rect", "_sind"};
+
+// IDs are local to an IR instance and remain valid when it moves.
 struct term_id {
   std::size_t index;
   friend bool operator==(term_id, term_id) = default;
@@ -176,29 +179,26 @@ namespace detail {
 class builder;
 }
 
-// The module borrows the AST's source. The AST must outlive the module and
-// must not be moved or assigned while the module uses its source.
-// IDs survive moving the module; reacquire node references after a move.
-class module {
+class core_module {
  public:
-  module(module&&) = default;
-  module& operator=(module&&) = default;
-  module(const module&) = delete;
-  module& operator=(const module&) = delete;
+  core_module(core_module&&) = default;
+  core_module& operator=(core_module&&) = default;
+  core_module(const core_module&) = delete;
+  core_module& operator=(const core_module&) = delete;
 
-  [[nodiscard]] const term& get(term_id id) const { return terms_.at(id.index); }
-  [[nodiscard]] const local& get(local_id id) const { return locals_.at(id.index); }
-  [[nodiscard]] const global& get(global_id id) const { return globals_.at(id.index); }
-  [[nodiscard]] const std::vector<declaration>& declarations() const noexcept { return declarations_; }
-  [[nodiscard]] std::string_view source() const noexcept { return source_; }
-  [[nodiscard]] std::size_t term_count() const noexcept { return terms_.size(); }
-  [[nodiscard]] std::size_t local_count() const noexcept { return locals_.size(); }
-  [[nodiscard]] std::size_t global_count() const noexcept { return globals_.size(); }
-  [[nodiscard]] std::size_t universe_meta_count() const noexcept { return universe_metas_; }
+  const term& get(term_id id) const { return terms_.at(id.index); }
+  const local& get(local_id id) const { return locals_.at(id.index); }
+  const global& get(global_id id) const { return globals_.at(id.index); }
+  const std::vector<declaration>& declarations() const noexcept { return declarations_; }
+  std::string_view source() const noexcept { return source_; }
+  std::size_t term_count() const noexcept { return terms_.size(); }
+  std::size_t local_count() const noexcept { return locals_.size(); }
+  std::size_t global_count() const noexcept { return globals_.size(); }
+  std::size_t universe_meta_count() const noexcept { return universe_metas_; }
 
  private:
   friend class detail::builder;
-  explicit module(std::string_view source) : source_(source) {}
+  explicit core_module(std::string_view source) : source_{source} {}
 
   std::string_view source_;
   std::vector<term> terms_;
@@ -214,6 +214,6 @@ class ir_error : public diagnostic_error {
 };
 
 // Produces a resolved candidate, not a checked or backend-ready core.
-[[nodiscard]] module lower(const ast::program& program);
+core_module lower(const ast::program& program);
 
 }  // namespace luca::ir

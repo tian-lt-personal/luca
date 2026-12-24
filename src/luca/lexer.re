@@ -49,7 +49,7 @@ token lexer::next() {
       whitespace { continue; }
       line_comment { continue; }
       line_comment [\x80-\xff] {
-        throw lexer_error(span(cursor - 1, cursor), "invalid UTF-8");
+        throw lexer_error{span(cursor - 1, cursor), "invalid UTF-8"};
       }
       "inductive" { return emit(token_kind::kw_inductive); }
       "function"  { return emit(token_kind::kw_function); }
@@ -81,9 +81,9 @@ token lexer::next() {
       "*"  { return emit(token_kind::star); }
       "/"  { return emit(token_kind::slash); }
       "%"  { return emit(token_kind::percent); }
-      utf8 { throw lexer_error(span(start, cursor), "non-ASCII character outside a comment"); }
-      [\x80-\xff] { throw lexer_error(span(start, cursor), "invalid UTF-8"); }
-      * { throw lexer_error(span(start, cursor), "unexpected character"); }
+      utf8 { throw lexer_error{span(start, cursor), "non-ASCII character outside a comment"}; }
+      [\x80-\xff] { throw lexer_error{span(start, cursor), "invalid UTF-8"}; }
+      * { throw lexer_error{span(start, cursor), "unexpected character"}; }
       $ {
         offset_ = static_cast<std::size_t>(cursor - source);
         return {token_kind::end, offset_, offset_};

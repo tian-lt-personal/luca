@@ -14,15 +14,15 @@ namespace {
 namespace ir = luca::ir;
 
 template <class T>
-const T& value(const ir::module& program, ir::term_id id) {
+const T& value(const ir::core_module& program, ir::term_id id) {
   return std::get<T>(program.get(id).value);
 }
 
-const ir::definition& definition(const ir::module& program, std::size_t index) {
+const ir::definition& definition(const ir::core_module& program, std::size_t index) {
   return std::get<ir::definition>(program.declarations().at(index));
 }
 
-const ir::inductive& inductive(const ir::module& program, std::size_t index) {
+const ir::inductive& inductive(const ir::core_module& program, std::size_t index) {
   return std::get<ir::inductive>(program.declarations().at(index));
 }
 
@@ -507,6 +507,37 @@ TEST(Ir, Lower_WithInvalidBindingsAndDeclarations_ShouldReportLocationsFail) {
   expect_error("inductive V : (n: Nat) -> Type { Bad; }.", "requires an explicit", "Bad;");
   expect_error("inductive T : True {}.", "must end in a sort", "True");
   expect_error("function f(x: Bool) -> Bool = let y: Bool = y in x.", "unbound name", "y");
+}
+
+TEST(Ir, Lower_WithInductiveSchemeNameCollisions_ShouldReportLocationsFail) {
+  for (auto suffix : std::array{"_ind", "_rec", "_rect", "_sind"}) {
+    auto scheme = "Tree" + std::string(suffix);
+    SCOPED_TRACE(scheme);
+    expect_error("inductive Tree : Type { Node; }. test " + scheme + " = True.", "reserved for an inductive scheme",
+                 scheme);
+    expect_error("test " + scheme + " = True. inductive Tree : Type { Node; }.", "conflicts with an existing global",
+                 "Tree");
+    expect_error("inductive Tree : Type { " + scheme + "; }.", "reserved for an inductive scheme", scheme);
+  }
+  expect_error("inductive Tree : Type { Node; }. inductive Tree_ind : Type {}.", "reserved for an inductive scheme",
+               "Tree_ind");
+  expect_error("inductive Tree : Type { Node; }. inductive Other : Type { Tree_sind; }.",
+               "reserved for an inductive scheme", "Tree_sind");
+  expect_error("inductive Other : Type { Tree_rec; }. inductive Tree : Type { Node; }.",
+               "conflicts with an existing global", "Tree");
+  expect_error("inductive Tree_ind : Type { A; }. inductive Tree : Type { Node; }.",
+               "conflicts with an existing global", "Tree");
+  expect_error("inductive P : Prop { A; B; }. test P_rect = True.", "reserved for an inductive scheme", "P_rect");
+}
+
+TEST(Ir, Lower_WithSchemeNamesOutsideTheirGlobalScope_ShouldAllowDeclarationsSucc) {
+  auto ast = luca::parse(R"(
+inductive Tree : Type { Node; }.
+function use(Tree_ind: Bool) -> Bool = Tree_ind.
+function Other_ind() -> Bool = True.
+)");
+  auto program = ir::lower(ast);
+  EXPECT_EQ(program.declarations().size(), 3);
 }
 
 TEST(Ir, Lower_WithMalformedMatches_ShouldReportScopedErrorsFail) {
