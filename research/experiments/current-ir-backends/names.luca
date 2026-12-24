@@ -1,0 +1,55 @@
+// Target keywords, macros, qualified globals and generated helpers.
+inductive cofix_luca : Type { Marker; }.
+inductive cofix(cofix_luca_1: Type) : Type { Wrap(value: cofix_luca_1); }.
+
+function class(_: Bool) -> Bool = _.
+function class_luca(value: Bool) -> Bool = value.
+function call_class(class_luca_1: Bool) -> Bool = class(class_luca_1).
+function fix_luca(value: Bool) -> Bool = value.
+function fix(fix_luca_1: Bool, n: Nat) -> Bool decreases n =
+  match n { Zero => fix_luca_1; Succ(p) => fix(fix_luca_1, p); }.
+function EOF(EOF: Bool) -> Bool = EOF.
+function V(V: Bool) -> Bool = V.
+function number(number: Bool) -> Bool = number.
+function truth(truth: Bool) -> Bool = truth.
+function Luca(Luca: Bool) -> Bool = Luca.
+function Generated(Generated: Bool) -> Bool = Generated.
+function module_capture(Luca_1: Bool) -> Bool = class(Luca_1).
+function luca_runtime(luca_runtime: Bool) -> Bool = luca_runtime.
+function luca_match(luca_match: Bool) -> Bool =
+  match luca_match { False => True; True => luca_match; }.
+function std(std: Bool) -> Bool = std.
+function Corelib(Corelib: Bool) -> Bool = Corelib.
+function bool(bool: Bool) -> Bool = bool.
+function eq(eq: Bool) -> Bool = eq.
+function false(false: Bool) -> Bool = false.
+function nat_collision(n: Nat) -> Nat = n + 1.
+function z_collision(z: Z) -> Z = -z * 2 + 1.
+function import(module: Bool) -> Bool = module.
+function two__under(_Var: Bool) -> Bool = _Var.
+function _entry(_arg: Bool) -> Bool = _arg.
+
+// The let initializer refers to the outer x. C++ must avoid `auto x = x`.
+function shadow_let(x: Bool) -> Bool = let x: Bool = x in x.
+// The Succ field shadows b safely; both source spellings can be retained.
+function shadow_branch(b: Bool, n: Nat) -> Bool =
+  match n { Zero => b; Succ(b) => match b { Zero => True; Succ(p) => False; }; }.
+
+theorem nat_collision_proof() : Eq(Nat, nat_collision(2), 3) = refl(Nat, 3).
+theorem z_collision_proof() : Eq(Z, z_collision(-3), 7) = refl(Z, 7).
+theorem library_names_after_shadow() : Eq(Bool, eq(True), True) =
+  cong(Bool, Bool, function (v: Bool) => eq(v), True, True, refl(Bool, True)).
+
+test class_check = call_class(True).
+test inductive_check = match Wrap(Bool, True) { Wrap(value) => value; }.
+test module_capture_check = module_capture(True).
+test recursion_check = fix(True, Succ(Zero)).
+test macro_check = EOF(True).
+test helpers_check = V(number(truth(luca_runtime(luca_match(True))))).
+test modules_check = Luca(Generated(Corelib(std(True)))).
+test keywords_check = bool(import(eq(True))).
+test false_check = false(True).
+test underscore_check = _entry(two__under(True)).
+test let_check = shadow_let(True).
+test branch_zero_check = shadow_branch(True, Zero).
+test branch_succ_check = shadow_branch(False, Succ(Zero)).
