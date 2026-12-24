@@ -18,25 +18,29 @@ jobs:
       matrix:
         include:
           - compiler: GCC
-            os: ubuntu-24.04
+            os: ubuntu-26.04
             generator: Unix Makefiles
-            cc: gcc
-            cxx: g++
+            cc: gcc-15
+            cxx: g++-15
+            cxxflags: ''
           - compiler: Clang
-            os: ubuntu-24.04
+            os: ubuntu-26.04
             generator: Unix Makefiles
-            cc: clang
-            cxx: clang++
+            cc: clang-22
+            cxx: clang++-22
+            cxxflags: -stdlib=libc++
           - compiler: MSVC
             os: windows-2025
             generator: ''
             cc: ''
             cxx: ''
+            cxxflags: ''
     env:
       VCPKG_ROOT: ${{ github.workspace }}/vcpkg
       CMAKE_GENERATOR: ${{ matrix.generator }}
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
+      CXXFLAGS: ${{ matrix.cxxflags }}
     defaults:
       run:
         shell: pwsh
@@ -61,6 +65,18 @@ jobs:
             'build=true' >> $env:GITHUB_OUTPUT
           }
           exit 0
+      - name: Install GCC 15
+        if: steps.changes.outputs.build == 'true' && matrix.compiler == 'GCC'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-15 g++-15
+      - name: Install Clang and libc++
+        if: steps.changes.outputs.build == 'true' && matrix.compiler == 'Clang'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-22 libc++-22-dev libc++abi-22-dev
       - name: Read vcpkg baseline
         if: steps.changes.outputs.build == 'true'
         id: vcpkg
