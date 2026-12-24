@@ -1,0 +1,62 @@
+inductive Vec(A: Type) : (n: Nat) -> Type {
+  Nil : Vec(A, Zero);
+  Cons(n: Nat, head: A, tail: Vec(A, n)) : Vec(A, Succ(n));
+}.
+
+function negate(b: Bool) -> Bool =
+  match b { False => True; True => False; }.
+
+function twice(n: Nat) -> Nat decreases n =
+  match n { Zero => Zero; Succ(p) => Succ(Succ(twice(p))); }.
+
+function flip(n: Nat, xs: Vec(Bool, n)) -> Vec(Bool, n) decreases xs =
+  match xs as ys in Vec(k) return Vec(Bool, k) {
+    Nil => Nil(Bool);
+    Cons(m, b, tail) => Cons(Bool, m, negate(b), flip(m, tail));
+  }.
+
+function exposed_index(n: Nat, xs: Vec(Bool, n)) -> Nat = n.
+function identity(A: Type, x: A) -> A = x.
+function nat_calc(a: Nat, b: Nat) -> Nat = let x: Nat = a - b in x + a * b.
+function nat_div(a: Nat, b: Nat) -> Nat = a / b.
+function nat_rem(a: Nat, b: Nat) -> Nat = a % b.
+function z_div(a: Z, b: Z) -> Z = a / b.
+function z_rem(a: Z, b: Z) -> Z = a % b.
+function z_calc(a: Z, b: Z) -> Z = -(a * b) + a - b.
+
+theorem negate_twice(b: Bool) : Eq(Bool, negate(negate(b)), b) =
+  match b as v return Eq(Bool, negate(negate(v)), v) {
+    False => refl(Bool, False);
+    True => refl(Bool, True);
+  }.
+
+theorem flip_nil() : Eq(Vec(Bool, Zero), flip(Zero, Nil(Bool)), Nil(Bool)) =
+  refl(Vec(Bool, Zero), Nil(Bool)).
+
+theorem flip_twice(n: Nat, xs: Vec(Bool, n))
+    : Eq(Vec(Bool, n), flip(n, flip(n, xs)), xs) decreases xs =
+  match xs as ys in Vec(k)
+      return Eq(Vec(Bool, k), flip(k, flip(k, ys)), ys) {
+    Nil => refl(Vec(Bool, Zero), Nil(Bool));
+    Cons(m, b, tail) =>
+      match b as c return
+          Eq(Vec(Bool, Succ(m)),
+             flip(Succ(m), flip(Succ(m), Cons(Bool, m, c, tail))),
+             Cons(Bool, m, c, tail)) {
+        False => cong(Vec(Bool, m), Vec(Bool, Succ(m)),
+                      function (v: Vec(Bool, m)) => Cons(Bool, m, False, v),
+                      flip(m, flip(m, tail)), tail, flip_twice(m, tail));
+        True => cong(Vec(Bool, m), Vec(Bool, Succ(m)),
+                     function (v: Vec(Bool, m)) => Cons(Bool, m, True, v),
+                     flip(m, flip(m, tail)), tail, flip_twice(m, tail));
+      };
+  }.
+
+theorem negative_division() : Eq(Z, -7 / 3, -2) = refl(Z, -2).
+theorem natural_subtraction() : Eq(Nat, 2 - 3, 0) = refl(Nat, 0).
+test check_negate = negate(False).
+test check_identity = identity(Bool, True).
+test check_vector = match flip(Succ(Zero), Cons(Bool, Zero, True, Nil(Bool))) {
+  Nil => False;
+  Cons(m, b, tail) => negate(b);
+}.

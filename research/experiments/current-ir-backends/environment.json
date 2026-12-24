@@ -1,0 +1,12 @@
+{
+  "rocq_version": "The Rocq Prover, version 9.3.1",
+  "cpp_compiler": "g++ (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)",
+  "cpp_flags": [
+    "-std=c++23",
+    "-Wall",
+    "-Wextra",
+    "-Wpedantic",
+    "-Werror"
+  ],
+  "macro_hash": "441da5b4d83b3cd3579339aba82774bc17fd46f38d636c62970e5475cb202226"
+}
