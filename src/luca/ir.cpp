@@ -16,7 +16,7 @@ namespace {
 constexpr std::size_t max_ir_nesting = 512;
 
 auto nesting_error(source_range loc) {
-  return [loc] { return ir_error(loc, "IR expression nesting limit exceeded"); };
+  return [loc] { return ir_error{loc, "IR expression nesting limit exceeded"}; };
 }
 
 struct family_info {
@@ -44,7 +44,7 @@ namespace detail {
 
 class builder {
  public:
-  explicit builder(const ast::program& source) : source_(source), result_(ast::source_text(source)) {
+  explicit builder(const ast::program& source) : source_{source}, result_{ast::source_text(source)} {
     nat_ = primitive("Nat", builtin::nat);
     auto zero = primitive("Zero", builtin::zero, nat_);
     auto succ = primitive("Succ", builtin::succ, nat_);
@@ -85,7 +85,7 @@ class builder {
   }
 
  private:
-  [[noreturn]] void fail(source_range loc, std::string message) const { throw ir_error(loc, message); }
+  [[noreturn]] void fail(source_range loc, std::string message) const { throw ir_error{loc, message}; }
 
   std::string name(const ast::identifier& id) const { return std::string(ast::source_text(source_, id.loc)); }
 
@@ -99,6 +99,8 @@ class builder {
   global_id reserve(const ast::identifier& source, global_kind kind, std::optional<global_id> family = {}) {
     auto spelling = name(source);
     if (globals_.contains(spelling)) fail(source.loc, "duplicate global name '" + spelling + "'");
+    if (scheme_names_.contains(spelling))
+      fail(source.loc, "global name '" + spelling + "' is reserved for an inductive scheme");
     global_id id{result_.globals_.size()};
     result_.globals_.push_back(global{std::move(spelling), kind, std::nullopt, family, source.loc});
     return id;
@@ -449,6 +451,13 @@ class builder {
 
   void add_inductive(const ast::inductive_dcl& d) {
     auto id = reserve(d.name, global_kind::inductive);
+    const auto& spelling = result_.get(id).name;
+    for (auto suffix : scheme_suffixes) {
+      auto scheme = spelling + std::string(suffix);
+      if (globals_.contains(scheme))
+        fail(d.name.loc, "inductive scheme '" + scheme + "' conflicts with an existing global");
+      scheme_names_.insert(std::move(scheme));
+    }
     auto size = scope_.size();
     auto params = bindings(d.parameters);
     auto signature = expression(d.type);
@@ -755,6 +764,7 @@ class builder {
   const ast::program& source_;
   luca::ir::module result_;
   std::flat_map<std::string, global_id> globals_;
+  std::flat_set<std::string> scheme_names_;
   std::flat_map<std::size_t, family_info> families_;
   std::flat_map<std::size_t, constructor_info> constructors_;
   std::flat_map<std::size_t, std::size_t> definition_indices_;
@@ -772,6 +782,6 @@ class builder {
 
 }  // namespace detail
 
-luca::ir::module lower(const ast::program& program) { return detail::builder(program).build(); }
+luca::ir::module lower(const ast::program& program) { return detail::builder{program}.build(); }
 
 }  // namespace luca::ir

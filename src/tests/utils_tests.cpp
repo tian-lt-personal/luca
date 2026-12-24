@@ -15,7 +15,7 @@ static_assert(!std::is_move_assignable_v<luca::detail::nesting_guard<2>>);
 
 TEST(Utils, NestingGuard_WithNestedScopes_ShouldRestoreDepthSucc) {
   std::size_t depth = 0;
-  auto error = [] { return std::runtime_error("limit"); };
+  auto error = [] { return std::runtime_error{"limit"}; };
   {
     luca::detail::nesting_guard<2> outer{depth, error};
     EXPECT_EQ(depth, 1);
@@ -33,7 +33,7 @@ TEST(Utils, NestingGuard_WithExceededLimit_ShouldThrowWithoutIncrementingFail) {
   int calls = 0;
   auto error = [&] {
     ++calls;
-    return std::runtime_error("limit");
+    return std::runtime_error{"limit"};
   };
   {
     luca::detail::nesting_guard<1> outer{depth, error};
@@ -54,7 +54,7 @@ TEST(Utils, NestingGuard_WithExceededLimit_ShouldThrowWithoutIncrementingFail) {
 TEST(Utils, NestingGuard_WithThrowingErrorFactory_ShouldPreserveDepthFail) {
   std::size_t depth = 0;
   auto enter = [&] {
-    luca::detail::nesting_guard<0> guard{depth, []() -> std::runtime_error { throw std::logic_error("factory"); }};
+    luca::detail::nesting_guard<0> guard{depth, []() -> std::runtime_error { throw std::logic_error{"factory"}; }};
   };
   EXPECT_THROW(enter(), std::logic_error);
   EXPECT_EQ(depth, 0);
@@ -63,10 +63,10 @@ TEST(Utils, NestingGuard_WithThrowingErrorFactory_ShouldPreserveDepthFail) {
 TEST(Utils, NestingGuard_WithExceptionInScope_ShouldRestoreDepthSucc) {
   std::size_t depth = 7;
   auto run = [&] {
-    auto error = [] { return std::runtime_error("limit"); };
+    auto error = [] { return std::runtime_error{"limit"}; };
     luca::detail::nesting_guard<9> outer{depth, error};
     luca::detail::nesting_guard<9> inner{depth, error};
-    throw std::logic_error("body");
+    throw std::logic_error{"body"};
   };
   EXPECT_THROW(run(), std::logic_error);
   EXPECT_EQ(depth, 7);

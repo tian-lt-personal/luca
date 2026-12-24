@@ -22,6 +22,8 @@
  * - Inductives: Parameters are uniform; products after the colon define indices.
  *   An omitted constructor result for a non-indexed family means that family
  *   applied to its uniform parameters. Indexed constructors require a result.
+ *   An inductive T reserves the global names T_ind, T_rec, T_rect, and T_sind.
+ *   These names are not yet available as references in LUCA expressions.
  * - Match: The return motive may be omitted when it can be inferred. as and in
  *   names scope over return; in names the family's indices.
  * - Recursion: decreases names the structurally recursive parameter.

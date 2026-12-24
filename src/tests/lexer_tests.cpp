@@ -183,8 +183,8 @@ TEST(Lexer, Next_WithInvalidUtf8_ShouldRejectInputFail) {
     SCOPED_TRACE(testing::PrintToString(bytes));
     for (const auto& [prefix, suffix] : std::array{std::pair{" ", ""}, std::pair{"// ", "\n"}, std::pair{"// ", ""}}) {
       luca::lexer lexer{std::string(prefix) + bytes + suffix};
-      expect_error(lexer, std::string_view(prefix).size(), "invalid UTF-8");
-      expect_error(lexer, std::string_view(prefix).size(), "invalid UTF-8");
+      expect_error(lexer, std::string_view{prefix}.size(), "invalid UTF-8");
+      expect_error(lexer, std::string_view{prefix}.size(), "invalid UTF-8");
     }
   }
 }
@@ -235,7 +235,7 @@ TEST(Lexer, Next_WithFunctionDefinition_ShouldTokenizeSucc) {
 TEST(Lexer, Next_WithEmptyInput_ShouldReturnEndSucc) { expect_tokens("", {}); }
 
 TEST(Lexer, Copy_WithPartiallyReadSource_ShouldPreservePositionSucc) {
-  luca::lexer original{std::string{"first second"}};
+  luca::lexer original{std::string("first second")};
   EXPECT_EQ(original.next(), (token{token_kind::identifier, 0, 5}));
   auto copy = original;
   luca::lexer assigned{"discarded"};

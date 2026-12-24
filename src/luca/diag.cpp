@@ -8,14 +8,14 @@
 namespace luca {
 
 diagnostic_error::diagnostic_error(source_range loc, std::string_view message)
-    : std::runtime_error(std::format("{} at byte {}", message, loc.begin)), diag{loc, std::string(message)} {}
+    : std::runtime_error{std::format("{} at byte {}", message, loc.begin)}, diag{loc, std::string(message)} {}
 
 diagnostic_error::diagnostic_error(std::size_t offset, std::string_view message)
-    : diagnostic_error(source_range{offset, offset}, message) {}
+    : diagnostic_error{source_range{offset, offset}, message} {}
 
 std::string render(const diagnostic& diag, std::string_view source, std::string_view filename) {
   if (diag.loc.begin > diag.loc.end || diag.loc.end > source.size())
-    throw std::out_of_range("diagnostic range is outside the source");
+    throw std::out_of_range{"diagnostic range is outside the source"};
 
   std::size_t line = 1;
   std::size_t line_start = 0;

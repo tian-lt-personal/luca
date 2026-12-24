@@ -24,11 +24,11 @@ class diagnostic_error : public std::runtime_error {
   diagnostic_error(source_range loc, std::string_view message);
   diagnostic_error(std::size_t offset, std::string_view message);
 
-  [[nodiscard]] std::size_t offset() const noexcept { return diag.loc.begin; }
+  std::size_t offset() const noexcept { return diag.loc.begin; }
 
   diagnostic diag;
 };
 
-[[nodiscard]] std::string render(const diagnostic& diag, std::string_view source, std::string_view filename = {});
+std::string render(const diagnostic& diag, std::string_view source, std::string_view filename = {});
 
 }  // namespace luca

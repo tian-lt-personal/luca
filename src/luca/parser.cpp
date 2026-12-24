@@ -50,8 +50,8 @@ bool consume(parse_state& p, token_kind kind) {
   auto found = current.kind == token_kind::end
                    ? std::string("end of input")
                    : "'" + std::string(p.input.source().substr(current.begin, current.end - current.begin)) + "'";
-  throw parse_error(source_range{.begin = current.begin, .end = current.end},
-                    "expected " + std::string(description) + ", found " + found);
+  throw parse_error{source_range{.begin = current.begin, .end = current.end},
+                    "expected " + std::string(description) + ", found " + found};
 }
 
 token expect(parse_state& p, token_kind kind, std::string_view description) {
@@ -268,9 +268,9 @@ ast::expr& parse_match(parse_state& p) {
 ast::expr& parse_expr(parse_state& p) {
   detail::nesting_guard<max_expression_nesting> depth{p.expression_depth, [&] {
                                                         const auto current = peek(p);
-                                                        return parse_error(
+                                                        return parse_error{
                                                             source_range{.begin = current.begin, .end = current.end},
-                                                            "expression nesting limit exceeded");
+                                                            "expression nesting limit exceeded"};
                                                       }};
   struct arrow_prefix {
     std::size_t begin;

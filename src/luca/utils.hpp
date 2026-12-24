@@ -9,7 +9,7 @@ template <std::size_t limit>
 class nesting_guard {
  public:
   template <class F>
-  nesting_guard(std::size_t& depth, F&& make_error) : depth_(depth) {
+  nesting_guard(std::size_t& depth, F&& make_error) : depth_{depth} {
     if (depth_ >= limit) throw std::forward<F>(make_error)();
     ++depth_;
   }

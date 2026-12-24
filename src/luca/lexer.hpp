@@ -63,7 +63,7 @@ class lexer {
   lexer(const lexer&) = default;
   lexer& operator=(const lexer&) = default;
 
-  lexer(lexer&& other) noexcept : source_(std::move(other.source_)), offset_(std::exchange(other.offset_, 0)) {
+  lexer(lexer&& other) noexcept : source_(std::move(other.source_)), offset_{std::exchange(other.offset_, 0)} {
     other.source_.clear();
   }
 
@@ -76,8 +76,8 @@ class lexer {
     return *this;
   }
 
-  [[nodiscard]] std::string_view source() const noexcept { return source_; }
-  [[nodiscard]] token next();
+  std::string_view source() const noexcept { return source_; }
+  token next();
 
  private:
   friend std::string take_source(lexer&& input) noexcept;
@@ -86,6 +86,6 @@ class lexer {
   std::size_t offset_ = 0;
 };
 
-[[nodiscard]] std::string take_source(lexer&& input) noexcept;
+std::string take_source(lexer&& input) noexcept;
 
 }  // namespace luca

@@ -16,6 +16,6 @@ class parse_error : public diagnostic_error {
   using diagnostic_error::diagnostic_error;
 };
 
-[[nodiscard]] ast::program parse(std::string source);
+ast::program parse(std::string source);
 
 }  // namespace luca
