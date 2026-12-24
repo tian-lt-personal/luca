@@ -20,15 +20,23 @@ jobs:
           - compiler: GCC
             os: ubuntu-24.04
             generator: Unix Makefiles
+            cc: gcc
+            cxx: g++
           - compiler: Clang
             os: ubuntu-24.04
             generator: Unix Makefiles
+            cc: clang
+            cxx: clang++
           - compiler: MSVC
             os: windows-2025
             generator: ''
+            cc: ''
+            cxx: ''
     env:
       VCPKG_ROOT: ${{ github.workspace }}/vcpkg
       CMAKE_GENERATOR: ${{ matrix.generator }}
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
     defaults:
       run:
         shell: pwsh
@@ -41,17 +49,25 @@ jobs:
         id: changes
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: ./.github/ci.ps1 check-changes
-      - name: Install latest Linux toolchain
-        if: steps.changes.outputs.build == 'true' && runner.os == 'Linux'
-        shell: bash
-        env:
-          LUCA_COMPILER: ${{ matrix.compiler }}
-        run: bash ./.github/install-linux-toolchain.sh
+        run: |
+          git rev-parse --verify --quiet "$env:BASE_SHA^{commit}" >$null
+          $baseExists = $LASTEXITCODE -eq 0
+          if ($baseExists) {
+            git diff --quiet --no-renames $env:BASE_SHA $env:GITHUB_SHA -- . ':(exclude,top)research/**'
+          }
+          if ($baseExists -and $LASTEXITCODE -eq 0) {
+            'build=false' >> $env:GITHUB_OUTPUT
+          } else {
+            'build=true' >> $env:GITHUB_OUTPUT
+          }
+          exit 0
       - name: Read vcpkg baseline
         if: steps.changes.outputs.build == 'true'
         id: vcpkg
-        run: ./.github/ci.ps1 vcpkg-baseline
+        run: |
+          $baseline = (Get-Content src/vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
+          if ($baseline -cnotmatch '^[0-9a-f]{40}$') { throw 'Invalid vcpkg baseline' }
+          "baseline=$baseline" >> $env:GITHUB_OUTPUT
       - name: Check out vcpkg
         if: steps.changes.outputs.build == 'true'
         uses: actions/checkout@v5
@@ -62,7 +78,17 @@ jobs:
           persist-credentials: false
       - name: Bootstrap vcpkg
         if: steps.changes.outputs.build == 'true'
-        run: ./.github/ci.ps1 bootstrap-vcpkg
+        run: |
+          if ($IsWindows) {
+            ./vcpkg/bootstrap-vcpkg.bat -disableMetrics
+          } else {
+            ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
+          }
       - name: Build and test
         if: steps.changes.outputs.build == 'true'
-        run: ./.github/ci.ps1 test
+        run: |
+          if ($IsWindows) {
+            ./src/dev.ps1 test --ship
+          } else {
+            ./src/dev.sh test --ship
+          }
