@@ -1,9 +1,9 @@
 #include <algorithm>
+#include <flat_map>
+#include <flat_set>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -117,7 +117,7 @@ class builder {
   local_id bind(const ast::identifier& id, std::optional<term_id> type = {}) { return bind(name(id), type, id.loc); }
 
   std::vector<local_id> bindings(const std::vector<ast::binder>& parameters) {
-    std::unordered_set<std::string> seen;
+    std::flat_set<std::string> seen;
     std::vector<local_id> result;
     for (const auto& parameter : parameters) {
       auto spelling = name(parameter.name);
@@ -258,7 +258,7 @@ class builder {
         head->id, {args.begin(), args.begin() + parameters}, {args.begin() + parameters, args.end()}};
   }
 
-  using substitutions = std::unordered_map<std::size_t, term_id>;
+  using substitutions = std::flat_map<std::size_t, term_id>;
 
   bool can_instantiate(term_id id, const substitutions& replacements, bool preserve_locals = false) const {
     return std::visit(luca::detail::cases{
@@ -366,7 +366,7 @@ class builder {
       if (family && *family != id) fail(e.in->family.loc, "match family differs from scrutinee type");
       family = id;
     }
-    std::unordered_set<std::size_t> seen;
+    std::flat_set<std::size_t> seen;
     std::vector<global_id> ctors;
     for (const auto& branch : e.branches) {
       auto id = find_global(branch.ctor);
@@ -386,7 +386,7 @@ class builder {
     if (e.in && e.in->indices.size() != info.index_types.size()) fail(e.in->loc, "wrong number of match indices");
 
     auto size = scope_.size();
-    std::unordered_set<std::string> motive_names;
+    std::flat_set<std::string> motive_names;
     local_id subject = e.as_name ? bind(*e.as_name) : bind("", std::nullopt, std::nullopt, false);
     if (e.as_name) motive_names.insert(name(*e.as_name));
     std::vector<local_id> indices;
@@ -417,7 +417,7 @@ class builder {
     std::vector<branch> branches;
     for (std::size_t i = 0; i < e.branches.size(); ++i) {
       const auto& source_branch = e.branches[i];
-      std::unordered_set<std::string> field_names;
+      std::flat_set<std::string> field_names;
       std::vector<local_id> fields;
       auto field_substitutions = family_substitutions(info, known);
       const auto& ctor = constructors_.at(ctors[i].index);
@@ -548,7 +548,7 @@ class builder {
     if (auto* match = std::get_if<case_expr>(&node.value)) {
       if (!match->return_motive.result && expected && match->scrutinee_indices) {
         substitutions replacements;
-        std::unordered_set<std::size_t> abstracted;
+        std::flat_set<std::size_t> abstracted;
         bool supported = true;
         for (std::size_t i = 0; i < match->scrutinee_indices->size(); ++i) {
           const auto* index = std::get_if<local_ref>(&result_.get((*match->scrutinee_indices)[i]).value);
@@ -754,10 +754,10 @@ class builder {
 
   const ast::program& source_;
   luca::ir::module result_;
-  std::unordered_map<std::string, global_id> globals_;
-  std::unordered_map<std::size_t, family_info> families_;
-  std::unordered_map<std::size_t, constructor_info> constructors_;
-  std::unordered_map<std::size_t, std::size_t> definition_indices_;
+  std::flat_map<std::string, global_id> globals_;
+  std::flat_map<std::size_t, family_info> families_;
+  std::flat_map<std::size_t, constructor_info> constructors_;
+  std::flat_map<std::size_t, std::size_t> definition_indices_;
   std::vector<std::pair<std::string, local_id>> scope_;
   global_id nat_{};
   global_id boolean_{};
