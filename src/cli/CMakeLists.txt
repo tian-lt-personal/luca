@@ -1,0 +1,35 @@
+find_package(cxxopts CONFIG REQUIRED)
+
+add_executable(luca_cli main.cpp)
+set_target_properties(luca_cli PROPERTIES OUTPUT_NAME luca)
+target_link_libraries(luca_cli PRIVATE luca cxxopts::cxxopts)
+
+install(CODE [[
+  set(executable "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/$<TARGET_FILE_NAME:luca_cli>")
+  set(receipt "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/share/luca/cli.sha256")
+  if(EXISTS "${executable}" OR IS_SYMLINK "${executable}")
+    if(NOT EXISTS "${receipt}" OR NOT EXISTS "${executable}" OR IS_DIRECTORY "${executable}")
+      message(FATAL_ERROR "Refusing to replace ${executable}: no valid installation record")
+    endif()
+    file(READ "${receipt}" expected)
+    string(STRIP "${expected}" expected)
+    file(SHA256 "${executable}" actual)
+    if(NOT actual STREQUAL expected)
+      message(FATAL_ERROR "Refusing to replace modified file ${executable}")
+    endif()
+  endif()
+]])
+
+install(TARGETS luca_cli RUNTIME DESTINATION bin)
+
+install(CODE [[
+  set(executable "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/$<TARGET_FILE_NAME:luca_cli>")
+  set(receipt_dir "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/share/luca")
+  file(SHA256 "${executable}" digest)
+  file(MAKE_DIRECTORY "${receipt_dir}")
+  string(RANDOM LENGTH 16 ALPHABET 0123456789abcdef suffix)
+  set(temporary_receipt "${receipt_dir}/.cli.sha256.${suffix}")
+  file(WRITE "${temporary_receipt}" "${digest}\n")
+  file(RENAME "${temporary_receipt}" "${receipt_dir}/cli.sha256")
+  list(APPEND CMAKE_INSTALL_MANIFEST_FILES "${CMAKE_INSTALL_PREFIX}/share/luca/cli.sha256")
+]])
