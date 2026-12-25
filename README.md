@@ -62,3 +62,38 @@ format C and C++ files. Add `--ship` to `build` or `test` for a Release build.
 On Windows, formatting requires `clang-format.exe` on `PATH`.
 
 Rocq and its standard library are needed to check generated sources.
+
+## Install on Linux
+
+Build as your user, then install the CLI in `/usr/local/bin`:
+
+```sh
+./src/dev.sh build --ship
+sudo ./src/dev.sh install
+sudo ./src/dev.sh uninstall
+```
+
+The CLI includes its LUCA and cxxopts dependencies; the system C and C++
+runtime libraries remain managed by the operating system.
+
+## Command line
+
+After building, run `src/b_/dev/cli/luca` (`luca.exe` on Windows):
+
+```sh
+luca compile example.luca -o example.v
+luca dump ast example.luca
+luca dump ir example.luca
+luca repl
+```
+
+Compilation writes Rocq source; it does not run Rocq or verify the program.
+Compilation and dumps write to standard output unless `-o` is given. Use `-`
+as the input or output path for standard input or output. Run `luca --help` for
+the available commands.
+
+The REPL accepts declarations ending in `.` over one or more lines. It keeps
+successful declarations for later input; `:rocq`, `:ast`, and `:ir` show the
+current program. It generates Rocq rather than evaluating expressions. Enter
+`:help` for the REPL commands, or `:quit` to exit. A session that encounters an
+error exits with a nonzero status.

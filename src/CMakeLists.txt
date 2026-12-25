@@ -13,6 +13,7 @@ project(luca VERSION 0.1.0 LANGUAGES CXX)
 
 include("${CMAKE_CURRENT_LIST_DIR}/../cmake/Re2c.cmake")
 add_subdirectory(luca)
+add_subdirectory(cli)
 
 include(CTest)
 if(BUILD_TESTING)
