@@ -104,7 +104,7 @@ void check_action(int error) {
 struct file_lock::impl {
 #ifdef _WIN32
   HANDLE handle = INVALID_HANDLE_VALUE;
-  ~implementation() {
+  ~impl() {
     if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle);
   }
 #else
