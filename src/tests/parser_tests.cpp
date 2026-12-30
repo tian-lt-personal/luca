@@ -15,9 +15,7 @@ namespace {
 namespace ast = luca::ast;
 using luca::token_kind;
 
-const ast::expr& test_body(const ast::program& program, std::size_t index = 0) {
-  return std::get<ast::test_dcl>(program.dcls.at(index)).body;
-}
+const ast::expr& test_body(const ast::program& program) { return std::get<ast::test_dcl>(program.dcls.at(0)).body; }
 
 ast::program parse_body(std::string_view source) { return luca::parse("test example = " + std::string(source) + "."); }
 
@@ -74,7 +72,7 @@ void expect_parse_error(std::string_view source, std::size_t offset, std::string
 TEST(Parser, Parse_WithEmptyAndTriviaOnlyInput_ShouldReturnEmptyProgramSucc) {
   for (std::string_view source : std::array{"", " \t\r\n", "// comment\n// end"}) {
     SCOPED_TRACE(source);
-    const auto program = luca::parse(std::string(source));
+    auto program = luca::parse(std::string(source));
     EXPECT_TRUE(program.dcls.empty());
     EXPECT_EQ(ast::source_text(program), source);
   }
@@ -109,7 +107,7 @@ test flip_true = match flip(Succ(Zero), Cons(Bool, Zero, True, Nil(Bool))) {
   Cons(m, b, tail) => negate(b);
 }.
 )";
-  const auto program = luca::parse(std::string(source));
+  auto program = luca::parse(std::string(source));
   ASSERT_EQ(program.dcls.size(), 11);
   const auto& maybe = std::get<ast::inductive_dcl>(program.dcls[0]);
   ASSERT_EQ(maybe.ctors.size(), 2);
@@ -129,7 +127,7 @@ test flip_true = match flip(Succ(Zero), Cons(Bool, Zero, True, Nil(Bool))) {
   EXPECT_EQ(name(program, vec.ctors[1].name), "Cons");
   ASSERT_EQ(vec.ctors[1].parameters.size(), 3);
   EXPECT_EQ(name(program, vec.ctors[1].parameters[2].name), "tail");
-  const auto vec_begin = source.find("inductive Vec");
+  auto vec_begin = source.find("inductive Vec");
   expect_range(source, vec.loc, source.substr(vec_begin, source.find('}', vec_begin) + 2 - vec_begin));
   expect_range(source, vec.name.loc, "Vec");
   expect_range(source, vec.parameters[0].loc, "A: Type");
@@ -175,7 +173,7 @@ inductive One(A: Type) : Type { only(x: A): One(A); }.
 function f() -> Type = Prop.
 theorem t(x: Type) : Prop decreases x = x.
 test _ = 007.)";
-  const auto program = luca::parse(std::string(source));
+  auto program = luca::parse(std::string(source));
   ASSERT_EQ(program.dcls.size(), 5);
   const auto& empty = std::get<ast::inductive_dcl>(program.dcls[0]);
   EXPECT_TRUE(empty.parameters.empty());
@@ -202,7 +200,7 @@ test _ = 007.)";
 
 TEST(Parser, Parse_WithDotTerminatedDcls_ShouldPreserveRangesSucc) {
   constexpr std::string_view source = "inductive X:Type{A:X;B:X;}.function f()->X=A.theorem p():X=A.test t=A.";
-  const auto program = luca::parse(std::string(source));
+  auto program = luca::parse(std::string(source));
   ASSERT_EQ(program.dcls.size(), 4);
   const auto& inductive = std::get<ast::inductive_dcl>(program.dcls[0]);
   ASSERT_EQ(inductive.ctors.size(), 2);
@@ -221,7 +219,7 @@ TEST(Parser, Parse_WithOptionalConstructorResults_ShouldPreserveAbsenceAndRanges
   Explicit(value:A):Option(A);
 }.
 inductive Indexed:(n:Nat)->Type { Missing; }.)";
-  const auto program = luca::parse(std::string(source));
+  auto program = luca::parse(std::string(source));
   ASSERT_EQ(program.dcls.size(), 2);
   const auto& option = std::get<ast::inductive_dcl>(program.dcls[0]);
   ASSERT_EQ(option.ctors.size(), 3);
@@ -239,7 +237,7 @@ inductive Indexed:(n:Nat)->Type { Missing; }.)";
 TEST(Parser, Parse_WithOptionalMatchMotive_ShouldPreservePresenceAndScopesSucc) {
   constexpr std::string_view source = R"(test inferred=match xs as ys in Vec(k) { Nil=>x; Cons(n,y,tail)=>y; }.
 test explicit=match xs as ys in Vec(k) return Vec(Bool,k) { Nil=>x; Cons(n,y,tail)=>y; }.)";
-  const auto program = luca::parse(std::string(source));
+  auto program = luca::parse(std::string(source));
   ASSERT_EQ(program.dcls.size(), 2);
   const auto& inferred = node<ast::match_expr>(std::get<ast::test_dcl>(program.dcls[0]).body);
   ASSERT_TRUE(inferred.as_name);
@@ -257,7 +255,7 @@ TEST(Parser, Parse_WithBraceEndedDcls_ShouldPreserveDotAndRangesSucc) {
       R"(inductive X:Type{A;B;}.function f(x:X)->X=match x {A=>A;B=>B; }.theorem p():X=match A {A=>A;B=>B; }.
 test t=let x:X=A in match x {A=>A;B=>B; }. // trailing comment
 test next=A.)";
-  const auto program = luca::parse(std::string(source));
+  auto program = luca::parse(std::string(source));
   ASSERT_EQ(program.dcls.size(), 5);
   expect_range(source, std::get<ast::inductive_dcl>(program.dcls[0]).loc, "inductive X:Type{A;B;}.");
   expect_range(source, std::get<ast::function_dcl>(program.dcls[1]).loc, "function f(x:X)->X=match x {A=>A;B=>B; }.");
@@ -269,7 +267,7 @@ test next=A.)";
 TEST(Parser, Parse_WithNestedBraces_ShouldSeparateInductiveAndMatchBodiesSucc) {
   constexpr std::string_view source = R"(inductive X:match b {False=>Type;True=>Type;} {A;}.
 test t=match a {A=>match b {False=>False;True=>True;};}.)";
-  const auto program = luca::parse(std::string(source));
+  auto program = luca::parse(std::string(source));
   ASSERT_EQ(program.dcls.size(), 2);
   const auto& inductive = std::get<ast::inductive_dcl>(program.dcls[0]);
   EXPECT_TRUE(std::holds_alternative<ast::match_expr>(inductive.type.value));
@@ -318,7 +316,7 @@ TEST(Parser, Parse_WithDotTerminatedMatchBranch_ShouldRejectInputFail) {
 
 TEST(Parser, Parse_WithMixedOperators_ShouldPreservePrecedenceAssociativityAndRangesSucc) {
   constexpr std::string_view source = "test t = 10 - 2 * f(x, y)(z) / +--3 % 4 - 1.";
-  const auto program = luca::parse(std::string(source));
+  auto program = luca::parse(std::string(source));
   const auto& result = test_body(program);
   expect_range(source, result.loc, "10 - 2 * f(x, y)(z) / +--3 % 4 - 1");
   const auto& last_sub = node<ast::binary_expr>(result);
@@ -355,7 +353,7 @@ TEST(Parser, Parse_WithMixedOperators_ShouldPreservePrecedenceAssociativityAndRa
 TEST(Parser, Parse_WithArithmeticOperators_ShouldPreserveOperatorsAndApplicationPrecedenceSucc) {
   for (std::string_view op : std::array{"+", "-", "*", "/", "%"}) {
     SCOPED_TRACE(op);
-    const auto program = parse_body("a " + std::string(op) + " b");
+    auto program = parse_body("a " + std::string(op) + " b");
     EXPECT_EQ(luca::dump(program),
               "prog\n"
               "`-dcl[0]: test name=example\n"
@@ -382,7 +380,7 @@ TEST(Parser, Parse_WithBinaryOperatorPairs_ShouldRespectPrecedenceAndAssociativi
   constexpr std::array operators{op{"+", 1}, op{"-", 1}, op{"*", 2}, op{"/", 2}, op{"%", 2}};
   for (const auto& first : operators) {
     for (const auto& second : operators) {
-      const auto source = "a " + std::string(first.spelling) + " b " + std::string(second.spelling) + " c";
+      auto source = "a " + std::string(first.spelling) + " b " + std::string(second.spelling) + " c";
       SCOPED_TRACE(source);
       std::string expected = "prog\n`-dcl[0]: test name=example\n  `-body: bin op=";
       if (first.precedence >= second.precedence) {
@@ -437,17 +435,17 @@ TEST(Parser, Parse_WithArrowsAndParentheses_ShouldPreserveGroupingAndAssociativi
 }
 
 TEST(Parser, Parse_WithArrowFollowedByCompoundExpr_ShouldPreserveStructureSucc) {
-  const auto function = parse_body("A -> function(x: T) => x");
+  auto function = parse_body("A -> function(x: T) => x");
   const auto& function_arrow = node<ast::arrow_expr>(test_body(function));
   EXPECT_EQ(name(function, function_arrow.domain), "A");
   EXPECT_TRUE(std::holds_alternative<ast::function_expr>(function_arrow.codomain.value));
 
-  const auto let = parse_body("A -> let x: T = y in x");
+  auto let = parse_body("A -> let x: T = y in x");
   const auto& let_arrow = node<ast::arrow_expr>(test_body(let));
   EXPECT_EQ(name(let, let_arrow.domain), "A");
   EXPECT_TRUE(std::holds_alternative<ast::let_expr>(let_arrow.codomain.value));
 
-  const auto match = parse_body("(x: T) -> match x return T { C => x; }");
+  auto match = parse_body("(x: T) -> match x return T { C => x; }");
   const auto& match_arrow = node<ast::dependent_arrow_expr>(test_body(match));
   EXPECT_EQ(name(match, match_arrow.parameter.name), "x");
   EXPECT_TRUE(std::holds_alternative<ast::match_expr>(match_arrow.codomain.value));
@@ -463,7 +461,7 @@ TEST(Parser, Parse_WithArrowFollowedByIncompleteCompoundExpr_ShouldRejectInputFa
 
 TEST(Parser, Parse_WithGroupedApplicationAndArrow_ShouldRespectPrecedenceSucc) {
   constexpr std::string_view source = "test t = (f)(x, y) * z + w -> (n: T) -> n.";
-  const auto program = luca::parse(std::string(source));
+  auto program = luca::parse(std::string(source));
   const auto& arrow = node<ast::arrow_expr>(test_body(program));
   const auto& sum = node<ast::binary_expr>(arrow.domain);
   EXPECT_EQ(sum.op, token_kind::plus);
@@ -486,7 +484,7 @@ TEST(Parser, Parse_WithGroupedApplicationAndArrow_ShouldRespectPrecedenceSucc) {
 TEST(Parser, Parse_WithNestedFunctionLetAndMatch_ShouldPreserveStructureSucc) {
   constexpr std::string_view source =
       "test t = function(a: Type, b: a) => let x: a = match b return a { C => b; } in x.";
-  const auto program = luca::parse(std::string(source));
+  auto program = luca::parse(std::string(source));
   EXPECT_EQ(luca::dump(program),
             "prog\n"
             "`-dcl[0]: test name=t\n"
@@ -520,7 +518,7 @@ TEST(Parser, Parse_WithNestedFunctionLetAndMatch_ShouldPreserveStructureSucc) {
 }
 
 TEST(Parser, Parse_WithTemporarySourceAndLargeInteger_ShouldRetainSpellingSucc) {
-  const std::string literal = "000" + std::string(2000, '9');
+  std::string literal = "000" + std::string(2000, '9');
   auto program = luca::parse("test name_that_outlives_source = " + literal + ".");
   std::string overwrite(4000, 'x');
   auto moved = std::move(program);
@@ -544,7 +542,7 @@ TEST(Parser, Parse_WithMovedSource_ShouldRetainSourceSucc) {
   for (const auto& [input, identifier, integer] : examples) {
     SCOPED_TRACE(input);
     std::string source(input);
-    const auto program = luca::parse(std::move(source));
+    auto program = luca::parse(std::move(source));
     source.assign(512, 'x');
     EXPECT_EQ(ast::source_text(program), input);
     const auto& test = std::get<ast::test_dcl>(program.dcls[0]);
@@ -557,20 +555,20 @@ TEST(Parser, Parse_WithMovedSource_ShouldRetainSourceSucc) {
 
 TEST(Parser, Parse_WithCommentsAndWhitespace_ShouldRetainSourceSucc) {
   constexpr std::string_view source = "// \xc3\xa9\r\n test t = alpha + 123. // tail\n";
-  const auto program = luca::parse(std::string(source));
+  auto program = luca::parse(std::string(source));
   EXPECT_EQ(ast::source_text(program), source);
   const auto& test = std::get<ast::test_dcl>(program.dcls[0]);
   EXPECT_EQ(ast::source_text(program, test.body.loc), "alpha + 123");
-  const luca::diagnostic diagnostic{.loc = test.body.loc, .message = "problem"};
-  EXPECT_EQ(luca::render(diagnostic, ast::source_text(program)),
+  luca::diagnostic diagnostic{.loc = test.body.loc, .message = "problem"};
+  EXPECT_EQ(luca::render(diagnostic, ast::source_text(program), {}),
             "2:11: error: problem\n"
             "   test t = alpha + 123. // tail\n"
             "            ^~~~~~~~~~~\n");
 }
 
 TEST(Parser, SourceText_WithInvalidRange_ShouldThrowFail) {
-  const auto program = luca::parse("test t=x.");
-  const auto size = ast::source_text(program).size();
+  auto program = luca::parse("test t=x.");
+  auto size = ast::source_text(program).size();
   EXPECT_EQ(ast::source_text(program, {.begin = size, .end = size}), "");
   EXPECT_THROW((void)ast::source_text(program, {.begin = 2, .end = 1}), std::out_of_range);
   EXPECT_THROW((void)ast::source_text(program, {.begin = 0, .end = size + 1}), std::out_of_range);
@@ -579,7 +577,7 @@ TEST(Parser, SourceText_WithInvalidRange_ShouldThrowFail) {
 
 TEST(Parser, Parse_WithMovedInvalidSource_ShouldReportLocationFail) {
   std::string source = "test t = name extra.";
-  const auto offset = source.find("extra");
+  auto offset = source.find("extra");
   try {
     (void)luca::parse(std::move(source));
     FAIL() << "expected a parse error";
@@ -598,7 +596,7 @@ TEST(Parser, Parse_WithManyArguments_ShouldPreserveExprReferencesSucc) {
   }
   source += ')';
 
-  const auto program = parse_body(source);
+  auto program = parse_body(source);
   const auto& app = node<ast::application_expr>(test_body(program));
   EXPECT_EQ(name(program, app.callee), "f");
   ASSERT_EQ(app.arguments.size(), count);
@@ -618,7 +616,7 @@ TEST(Parser, Move_WithParsedSource_ShouldPreserveSourceRangesSucc) {
   for (const auto& [input, identifier] : examples) {
     SCOPED_TRACE(input);
     auto initial = luca::parse(std::string(input));
-    const auto loc = node<ast::name_expr>(test_body(initial)).name.loc;
+    auto loc = node<ast::name_expr>(test_body(initial)).name.loc;
     auto moved = std::move(initial);
     EXPECT_EQ(ast::source_text(moved), input);
     EXPECT_EQ(ast::source_text(moved, loc), identifier);
@@ -691,7 +689,7 @@ TEST(Parser, Move_WithOptionalExprReferences_ShouldPreserveThemSucc) {
 }
 
 TEST(Parser, Parse_WithLongBinaryChain_ShouldBuildAstSucc) {
-  const auto program = luca::parse(long_binary_chain() + ".");
+  auto program = luca::parse(long_binary_chain() + ".");
   EXPECT_TRUE(std::holds_alternative<ast::binary_expr>(test_body(program).value));
 }
 
@@ -701,10 +699,10 @@ TEST(Parser, Parse_WithLongBinaryChainMissingOperand_ShouldRejectInputFail) {
 
 TEST(Parser, Parse_WithLongUnaryAndArrowChains_ShouldBuildAstSucc) {
   {
-    const auto unary = luca::parse("test t = " + std::string(50000, '-') + "x.");
+    auto unary = luca::parse("test t = " + std::string(50000, '-') + "x.");
     EXPECT_TRUE(std::holds_alternative<ast::unary_expr>(test_body(unary).value));
   }
-  const auto arrow = luca::parse(long_arrow_chain() + "A.");
+  auto arrow = luca::parse(long_arrow_chain() + "A.");
   EXPECT_TRUE(std::holds_alternative<ast::arrow_expr>(test_body(arrow).value));
 }
 
@@ -760,7 +758,7 @@ TEST(Parser, Parse_WithMissingRequiredSyntax_ShouldReportLocationFail) {
   };
   for (const auto& [source, marker, message] : examples) {
     SCOPED_TRACE(source);
-    const auto offset = marker.empty() ? source.size() : source.find(marker);
+    auto offset = marker.empty() ? source.size() : source.find(marker);
     ASSERT_NE(offset, std::string_view::npos);
     expect_parse_error(source, offset, message);
   }

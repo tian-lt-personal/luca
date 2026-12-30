@@ -25,19 +25,19 @@ std::string render(const diagnostic& diag, std::string_view source, std::string_
       line_start = i + 1;
     }
   }
-  const auto column = diag.loc.begin - line_start + 1;
+  auto column = diag.loc.begin - line_start + 1;
   auto line_end = source.find('\n', line_start);
   if (line_end == std::string_view::npos) line_end = source.size();
   // Do not put the CR from a CRLF line ending in the displayed source line.
   if (line_end < source.size() && line_end > line_start && source[line_end - 1] == '\r') --line_end;
 
-  const auto caret = std::min(diag.loc.begin, line_end);
-  const auto marked_end = std::min(diag.loc.end, line_end);
-  const auto marked_length = marked_end > caret ? marked_end - caret : 1;
+  auto caret = std::min(diag.loc.begin, line_end);
+  auto marked_end = std::min(diag.loc.end, line_end);
+  auto marked_length = marked_end > caret ? marked_end - caret : 1;
 
   auto out = std::format("{}{}{}:{}: error: {}\n  ", filename, filename.empty() ? "" : ":", line, column, diag.message);
   for (std::size_t i = line_start; i < line_end; ++i) {
-    const auto byte = static_cast<unsigned char>(source[i]);
+    auto byte = static_cast<unsigned char>(source[i]);
     if (byte == '\r')
       out += ' ';
     else if ((byte < 0x20 && byte != '\t') || byte == 0x7f)

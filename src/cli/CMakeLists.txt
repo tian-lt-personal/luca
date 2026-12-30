@@ -1,8 +1,11 @@
 find_package(cxxopts CONFIG REQUIRED)
 
-add_executable(luca_cli main.cpp)
+add_executable(luca_cli main.cpp os.cpp os.hpp)
 set_target_properties(luca_cli PROPERTIES OUTPUT_NAME luca)
 target_link_libraries(luca_cli PRIVATE luca cxxopts::cxxopts)
+if(WIN32)
+  target_link_libraries(luca_cli PRIVATE shell32)
+endif()
 
 install(CODE [[
   set(executable "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/$<TARGET_FILE_NAME:luca_cli>")

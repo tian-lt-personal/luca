@@ -29,6 +29,6 @@ class diagnostic_error : public std::runtime_error {
   diagnostic diag;
 };
 
-std::string render(const diagnostic& diag, std::string_view source, std::string_view filename = {});
+std::string render(const diagnostic& diag, std::string_view source, std::string_view filename);
 
 }  // namespace luca

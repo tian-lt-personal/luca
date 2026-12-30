@@ -17,7 +17,7 @@ void expect_tokens(std::string source, std::initializer_list<std::pair<token_kin
   luca::lexer lexer{std::move(source)};
   std::size_t previous_end = 0;
   for (const auto& [kind, spelling] : expected) {
-    const auto actual = lexer.next();
+    auto actual = lexer.next();
     EXPECT_EQ(actual.kind, kind);
     ASSERT_GE(actual.begin, previous_end);
     ASSERT_LE(actual.begin, actual.end);
@@ -25,7 +25,7 @@ void expect_tokens(std::string source, std::initializer_list<std::pair<token_kin
     EXPECT_EQ(lexer.source().substr(actual.begin, actual.end - actual.begin), spelling);
     previous_end = actual.end;
   }
-  const auto end = lexer.source().size();
+  auto end = lexer.source().size();
   EXPECT_EQ(lexer.next(), (token{token_kind::end, end, end}));
   EXPECT_EQ(lexer.next(), (token{token_kind::end, end, end}));
 }
@@ -58,7 +58,7 @@ TEST(Lexer, Next_WithKeywordsAndIdentifiers_ShouldUseLongestMatchSucc) {
   for (const auto& [word, kind] : keywords) {
     SCOPED_TRACE(word);
     expect_tokens(word, {{kind, word}});
-    const auto longer = std::string(word) + "_1";
+    auto longer = std::string(word) + "_1";
     expect_tokens(longer, {{token_kind::identifier, longer}});
   }
   expect_tokens("_ _0 type TYPE prop function2 fn _function", {{token_kind::identifier, "_"},
@@ -111,7 +111,7 @@ TEST(Lexer, Next_WithDotsAdjacentToNamesAndIntegers_ShouldTokenizeSucc) {
 }
 
 TEST(Lexer, Next_WithDecimalLiterals_ShouldPreserveSpellingSucc) {
-  const std::string large(1000, '9');
+  std::string large(1000, '9');
   expect_tokens("0 007 123abc " + large, {{token_kind::integer_literal, "0"},
                                           {token_kind::integer_literal, "007"},
                                           {token_kind::integer_literal, "123"},
@@ -146,7 +146,7 @@ TEST(Lexer, Next_WithAdjacentSlashAndStar_ShouldReturnOperatorsSucc) {
 }
 
 TEST(Lexer, Next_WithUtf8InComments_ShouldAcceptScalarsSucc) {
-  const std::string unicode =
+  std::string unicode =
       "\xc2\x80"
       "\xdf\xbf"
       "\xe0\xa0\x80"
@@ -156,15 +156,15 @@ TEST(Lexer, Next_WithUtf8InComments_ShouldAcceptScalarsSucc) {
       "\xef\xbf\xbf"
       "\xf0\x90\x80\x80"
       "\xf4\x8f\xbf\xbf";
-  const auto source = "//" + unicode + '\0' + "\n//" + unicode + '\0' + "\nname";
+  auto source = "//" + unicode + '\0' + "\n//" + unicode + '\0' + "\nname";
   luca::lexer lexer{source};
-  const auto begin = source.size() - 4;
+  auto begin = source.size() - 4;
   EXPECT_EQ(lexer.next(), (token{token_kind::identifier, begin, source.size()}));
   EXPECT_EQ(lexer.next(), (token{token_kind::end, source.size(), source.size()}));
 }
 
 TEST(Lexer, Next_WithInvalidUtf8_ShouldRejectInputFail) {
-  const std::array invalid{
+  std::array invalid{
       std::string("\x80", 1),
       std::string("\xc0\x80", 2),
       std::string("\xc1\xbf", 2),
@@ -202,7 +202,7 @@ TEST(Lexer, Next_WithUnexpectedCharacters_ShouldRejectInputFail) {
   EXPECT_EQ(slash_star.next(), (token{token_kind::star, 1, 2}));
   expect_error(slash_star, 2, "non-ASCII character outside a comment");
 
-  for (const auto character : std::array{'!', '\0', '\v', '\f', '\x7f'}) {
+  for (auto character : std::array{'!', '\0', '\v', '\f', '\x7f'}) {
     SCOPED_TRACE(static_cast<int>(character));
     luca::lexer lexer{std::string("a ") + character + "b"};
     EXPECT_EQ(lexer.next(), (token{token_kind::identifier, 0, 1}));

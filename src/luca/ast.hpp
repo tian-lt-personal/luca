@@ -179,7 +179,7 @@ struct program {
 
 inline std::string_view source_text(const program& program) noexcept { return program.source_; }
 inline std::string_view source_text(const program& program, source_range loc) {
-  const auto source = source_text(program);
+  auto source = source_text(program);
   if (loc.begin > loc.end || loc.end > source.size()) throw std::out_of_range{"source range is outside the program"};
   return source.substr(loc.begin, loc.end - loc.begin);
 }

@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <flat_map>
 #include <flat_set>
@@ -18,17 +19,21 @@ namespace {
 
 constexpr std::size_t max_emit_nesting = 1024;
 using nameset = std::flat_set<std::string>;
+enum class name_kind : bool { ordinary, inductive };
+enum class binder_types : bool { ignore, include };
+
+constexpr auto keywords = std::to_array<std::string_view>(
+    {"Axiom",   "CoFixpoint", "Definition", "Fixpoint", "Hypothesis", "Parameter", "Prop",  "SProp", "Set", "Theorem",
+     "Type",    "Variable",   "_",          "as",       "at",         "by",        "cofix", "else",  "end", "exists",
+     "exists2", "fix",        "for",        "forall",   "fun",        "if",        "in",    "is",    "let", "match",
+     "mod",     "of",         "return",     "then",     "using",      "where",     "with"});
+static_assert(std::ranges::is_sorted(keywords));
 
 bool valid_name(std::string_view name) {
-  static const std::flat_set<std::string_view> keywords{
-      "Axiom",   "CoFixpoint", "Definition", "Fixpoint", "Hypothesis", "Parameter", "Prop",  "SProp", "Set", "Theorem",
-      "Type",    "Variable",   "_",          "as",       "at",         "by",        "cofix", "else",  "end", "exists",
-      "exists2", "fix",        "for",        "forall",   "fun",        "if",        "in",    "is",    "let", "match",
-      "mod",     "of",         "return",     "then",     "using",      "where",     "with"};
   auto first = [](char c) { return c == '_' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); };
   auto rest = [&](char c) { return first(c) || (c >= '0' && c <= '9'); };
   return !name.empty() && first(name.front()) && std::all_of(name.begin() + 1, name.end(), rest) &&
-         !keywords.contains(name);
+         !std::ranges::binary_search(keywords, name);
 }
 
 bool scheme_conflicts(std::string_view name, const nameset& unavailable) {
@@ -37,26 +42,26 @@ bool scheme_conflicts(std::string_view name, const nameset& unavailable) {
   });
 }
 
-std::string fresh(std::string_view preferred, const nameset& unavailable, bool inductive = false) {
+std::string fresh(std::string_view preferred, const nameset& unavailable, name_kind kind) {
   for (std::size_t i = 0;; ++i) {
     auto candidate = std::string(preferred);
     if (i) candidate += "_" + std::to_string(i);
     if (valid_name(candidate) && !unavailable.contains(candidate) &&
-        (!inductive || !scheme_conflicts(candidate, unavailable)))
+        (kind != name_kind::inductive || !scheme_conflicts(candidate, unavailable)))
       return candidate;
   }
 }
 
-std::string fallback(std::string_view original, const nameset& unavailable, bool inductive = false) {
-  if (original.empty()) return fresh("luca_subject", unavailable, inductive);
-  if (original == "_") return fresh("luca_underscore", unavailable, inductive);
+std::string fallback(std::string_view original, const nameset& unavailable, name_kind kind) {
+  if (original.empty()) return fresh("luca_subject", unavailable, kind);
+  if (original == "_") return fresh("luca_underscore", unavailable, kind);
   if (std::all_of(original.begin(), original.end(),
                   [](char c) {
                     return c == '_' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
                   }) &&
       !(original.front() >= '0' && original.front() <= '9'))
-    return fresh(std::string(original) + "_luca", unavailable, inductive);
-  return fresh("luca_name", unavailable, inductive);
+    return fresh(std::string(original) + "_luca", unavailable, kind);
+  return fresh("luca_name", unavailable, kind);
 }
 
 struct references {
@@ -66,8 +71,10 @@ struct references {
 
 class names {
  public:
-  explicit names(const ir::core_module& mod) : mod_{mod}, globals_(mod.global_count()), locals_(mod.local_count()) {
+  names(const ir::core_module& mod, std::string_view module_name)
+      : mod_{mod}, globals_(mod.global_count()), locals_(mod.local_count()), module_name_{module_name} {
     nameset protected_globals, protected_schemes;
+    protected_globals.insert(module_name_);
     for (std::size_t i = 0; i < mod_.global_count(); ++i) {
       const auto& global = mod_.get(ir::global_id{i});
       if (!global.primitive && valid_name(global.name)) {
@@ -76,22 +83,22 @@ class names {
           for (auto suffix : ir::scheme_suffixes) protected_schemes.insert(global.name + std::string(suffix));
       }
     }
-    nameset used, used_schemes;
+    nameset used{module_name_}, used_schemes;
     for (std::size_t i = 0; i < mod_.global_count(); ++i) {
       const auto& global = mod_.get(ir::global_id{i});
       if (global.primitive) continue;
       auto name = global.name;
-      const bool inductive = global.kind == ir::global_kind::inductive;
+      auto kind = global.kind == ir::global_kind::inductive ? name_kind::inductive : name_kind::ordinary;
       if (!valid_name(name) || used.contains(name) || used_schemes.contains(name) ||
-          (inductive && scheme_conflicts(name, protected_globals))) {
+          (kind == name_kind::inductive && scheme_conflicts(name, protected_globals))) {
         auto unavailable = protected_globals;
         unavailable.insert(protected_schemes.begin(), protected_schemes.end());
         unavailable.insert(used.begin(), used.end());
         unavailable.insert(used_schemes.begin(), used_schemes.end());
-        name = fallback(name, unavailable, inductive);
+        name = fallback(name, unavailable, kind);
       }
       used.insert(name);
-      if (inductive)
+      if (kind == name_kind::inductive)
         for (auto suffix : ir::scheme_suffixes) used_schemes.insert(name + std::string(suffix));
       globals_[i] = std::move(name);
     }
@@ -104,8 +111,6 @@ class names {
                                [&](const ir::definition& def) { definition(def); }},
                  declaration);
     }
-    for (std::size_t i = 0; i < mod_.global_count(); ++i) used.insert(mod_.get(ir::global_id{i}).name);
-    module_name_ = fresh("Luca", used);
   }
 
   const std::string& global(ir::global_id id) const { return globals_.at(id.index); }
@@ -180,7 +185,7 @@ class names {
       name = local.name;
     } else {
       unavailable.insert(protected_locals_.begin(), protected_locals_.end());
-      name = fallback(local.name, unavailable);
+      name = fallback(local.name, unavailable, name_kind::ordinary);
     }
     locals_[id.index] = name;
     group.insert(name);
@@ -188,12 +193,12 @@ class names {
   }
 
   void bindings(const std::vector<ir::local_id>& params, env& scope, const std::vector<ir::term_id>& tail,
-                bool include_types = true) {
+                binder_types types) {
     nameset group;
     for (std::size_t i = 0; i < params.size(); ++i) {
-      if (include_types && mod_.get(params[i]).type) walk(*mod_.get(params[i]).type, scope);
+      if (types == binder_types::include && mod_.get(params[i]).type) walk(*mod_.get(params[i]).type, scope);
       auto remaining = tail;
-      if (include_types)
+      if (types == binder_types::include)
         for (std::size_t j = i + 1; j < params.size(); ++j)
           if (mod_.get(params[j]).type) remaining.push_back(*mod_.get(params[j]).type);
       bind(params[i], scope, group, remaining);
@@ -206,12 +211,12 @@ class names {
         depth_, [&] { return emit_error{node.loc, "emission nesting limit exceeded"}; }};
     std::visit(detail::cases{[&](const ir::product& x) {
                                auto scope = outer;
-                               bindings({x.parameter}, scope, {x.body});
+                               bindings({x.parameter}, scope, {x.body}, binder_types::include);
                                walk(x.body, scope);
                              },
                              [&](const ir::lambda& x) {
                                auto scope = outer;
-                               bindings({x.parameter}, scope, {x.body});
+                               bindings({x.parameter}, scope, {x.body}, binder_types::include);
                                walk(x.body, scope);
                              },
                              [&](const ir::application& x) {
@@ -241,11 +246,11 @@ class names {
                                               x.return_motive.indices.end());
                                std::vector<ir::term_id> tail;
                                if (x.return_motive.result) tail.push_back(*x.return_motive.result);
-                               bindings(binders, motive, tail, false);
+                               bindings(binders, motive, tail, binder_types::ignore);
                                if (x.return_motive.result) walk(*x.return_motive.result, motive);
                                for (const auto& branch : x.branches) {
                                  auto scope = outer;
-                                 bindings(branch.fields, scope, {branch.body}, false);
+                                 bindings(branch.fields, scope, {branch.body}, binder_types::ignore);
                                  walk(branch.body, scope);
                                }
                              },
@@ -264,13 +269,13 @@ class names {
         if (mod_.get(field).type) tail.push_back(*mod_.get(field).type);
     }
     env parameters;
-    bindings(ind.parameters, parameters, tail);
+    bindings(ind.parameters, parameters, tail, binder_types::include);
     auto signature = parameters;
-    bindings(ind.indices, signature, {ind.result_sort});
+    bindings(ind.indices, signature, {ind.result_sort}, binder_types::include);
     walk(ind.result_sort, signature);
     for (const auto& ctor : ind.constructors) {
       auto fields = parameters;
-      bindings(ctor.fields, fields, {ctor.result_type});
+      bindings(ctor.fields, fields, {ctor.result_type}, binder_types::include);
       walk(ctor.result_type, fields);
     }
   }
@@ -278,7 +283,7 @@ class names {
   void definition(const ir::definition& def) {
     current_ = def.id;
     env scope;
-    bindings(def.parameters, scope, {def.result_type, def.body});
+    bindings(def.parameters, scope, {def.result_type, def.body}, binder_types::include);
     walk(def.result_type, scope);
     walk(def.body, scope);
   }
@@ -294,7 +299,7 @@ class names {
 
 class v_emitter {
  public:
-  explicit v_emitter(const ir::core_module& mod) : mod_{mod}, names_{mod} {
+  v_emitter(const ir::core_module& mod, std::string_view module_name) : mod_{mod}, names_{mod, module_name} {
     for (const auto& declaration : mod_.declarations())
       if (const auto* ind = std::get_if<ir::inductive>(&declaration)) inductives_.emplace(ind->id.index, ind);
   }
@@ -320,6 +325,15 @@ class v_emitter {
       out += "\n";
     }
     out += "End " + names_.module_name() + ".\n";
+    for (const auto& declaration : mod_.declarations()) {
+      const auto* def = std::get_if<ir::definition>(&declaration);
+      if (!def || def->role != ir::definition_role::test) continue;
+      out += "\nGoal (@Corelib.Init.Logic.eq Corelib.Init.Datatypes.bool (@" + names_.module_name() + "." +
+             names_.global(def->id) +
+             ") Corelib.Init.Datatypes.true).\n"
+             "Proof. exact (@Corelib.Init.Logic.eq_refl Corelib.Init.Datatypes.bool "
+             "Corelib.Init.Datatypes.true). Qed.\n";
+    }
     return out;
   }
 
@@ -390,8 +404,8 @@ class v_emitter {
 
   std::string arithmetic(const ir::arithmetic& value, source_range loc) {
     if (!value.type) fail(loc, "unresolved numeric type");
-    const bool nat = *value.type == ir::numeric_type::nat;
-    const bool unary = value.op == ir::arithmetic_op::positive || value.op == ir::arithmetic_op::negative;
+    bool nat = *value.type == ir::numeric_type::nat;
+    bool unary = value.op == ir::arithmetic_op::positive || value.op == ir::arithmetic_op::negative;
     if (value.operands.size() != (unary ? 1 : 2)) fail(loc, "invalid arithmetic arity");
     if (value.op == ir::arithmetic_op::positive)
       return "(" + term(value.operands[0]) + " : " +
@@ -550,6 +564,20 @@ class v_emitter {
 
 }  // namespace
 
-std::string emit_v(const ir::core_module& mod) { return v_emitter{mod}.emit(); }
+std::string rocq_module_name(std::string_view name) {
+  std::string result(name);
+  bool has_alphanumeric = false;
+  for (char& ch : result) {
+    bool alphanumeric = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9');
+    has_alphanumeric |= alphanumeric;
+    if (!alphanumeric && ch != '_') ch = '_';
+  }
+  if (!has_alphanumeric || !valid_name(result) || result == "Import" || result == "Export") result.insert(0, "Luca_");
+  return result;
+}
+
+std::string emit_v(const ir::core_module& mod, std::string_view module_name) {
+  return v_emitter{mod, module_name}.emit();
+}
 
 }  // namespace luca

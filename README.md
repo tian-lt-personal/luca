@@ -6,10 +6,10 @@ in types and theorems, and let humans or AI agents implement programs and proofs
 that satisfy those specifications. LUCA aims to use Rocq for verification and
 generate modern C++.
 
-LUCA can currently parse the [prototype language](src/luca.ebnf) and generate
-Rocq source, preserving source names where possible. Automated verification and
-C++ generation are not implemented. See the [language design](research/0004-cic-language-design.md)
-and [research notes](research/) for more background.
+LUCA can currently parse the [prototype language](src/luca.ebnf), generate
+Rocq source, and check it with Rocq. C++ generation is not implemented. See the
+[language design](research/0004-cic-language-design.md) and [research notes](research/)
+for more background.
 
 ## Direction
 
@@ -61,7 +61,8 @@ Both scripts accept `build` to build without running tests and `format` to
 format C and C++ files. Add `--ship` to `build` or `test` for a Release build.
 On Windows, formatting requires `clang-format.exe` on `PATH`.
 
-Rocq and its standard library are needed to check generated sources.
+Install Rocq and its standard library and activate its opam switch before
+running `luca compile` or using `:prove` in the REPL.
 
 ## Install on Linux
 
@@ -82,18 +83,29 @@ After building, run `src/b_/dev/cli/luca` (`luca.exe` on Windows):
 
 ```sh
 luca compile example.luca -o example.v
+luca < example.luca
 luca dump ast example.luca
 luca dump ir example.luca
 luca repl
 ```
 
-Compilation writes Rocq source; it does not run Rocq or verify the program.
-Compilation and dumps write to standard output unless `-o` is given. Use `-`
-as the input or output path for standard input or output. Run `luca --help` for
-the available commands.
+Compilation checks the generated Rocq source, including proofs and tests, and
+writes it only when checking succeeds. Compilation and dumps write to standard
+output unless `-o` is given. Use `-` as the input or output path for standard
+input or output. Generated files are kept in `.luca-compile` beside the source,
+or in the current directory for standard input. Run `luca --help` for the
+available commands.
+
+The generated Rocq module name comes from the input filename. Standard input
+and the REPL use `Stdin` and `Repl`, respectively.
+
+Without a command, `luca` starts the REPL when standard input is a terminal;
+otherwise it compiles standard input. Use `luca repl` to send commands to the
+REPL through a pipe.
 
 The REPL accepts declarations ending in `.` over one or more lines. It keeps
-successful declarations for later input; `:rocq`, `:ast`, and `:ir` show the
-current program. It generates Rocq rather than evaluating expressions. Enter
+declarations it can translate for later input; `:prove` checks the current
+program with Rocq, and `:rocq`, `:ast`, and `:ir` show the current program.
+Each session uses a temporary compilation directory. Enter
 `:help` for the REPL commands, or `:quit` to exit. A session that encounters an
 error exits with a nonzero status.

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 
 #include "luca/diag.hpp"
 
@@ -14,7 +15,9 @@ class emit_error : public diagnostic_error {
   using diagnostic_error::diagnostic_error;
 };
 
-std::string emit_v(const ir::core_module& mod);
+std::string rocq_module_name(std::string_view name);
+// The caller supplies a valid Rocq module identifier.
+std::string emit_v(const ir::core_module& mod, std::string_view module_name);
 std::string emit_cpp(const ir::core_module& mod);
 
 }  // namespace luca
