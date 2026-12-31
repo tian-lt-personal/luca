@@ -42,6 +42,10 @@ namespace {
 
 #ifdef _WIN32
 
+using unique_handle = std::unique_ptr<void, decltype([](HANDLE handle) noexcept {
+                                        if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle);
+                                      })>;
+
 std::wstring quote(const std::wstring& argument) {
   std::wstring result = L"\"";
   std::size_t backslashes = 0;
@@ -103,10 +107,7 @@ void check_action(int error) {
 
 struct file_lock::impl {
 #ifdef _WIN32
-  HANDLE handle = INVALID_HANDLE_VALUE;
-  ~impl() {
-    if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle);
-  }
+  unique_handle handle;
 #else
   int fd = -1;
   ~impl() {
@@ -120,16 +121,16 @@ file_lock::file_lock(const std::filesystem::path& path) : impl_{std::make_unique
 #ifdef _WIN32
   SECURITY_ATTRIBUTES attributes{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
   for (;;) {
-    impl_->handle = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, 0, &attributes, OPEN_ALWAYS,
-                                FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-    if (impl_->handle != INVALID_HANDLE_VALUE) break;
+    impl_->handle.reset(CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, 0, &attributes, OPEN_ALWAYS,
+                                    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    if (impl_->handle.get() != INVALID_HANDLE_VALUE) break;
     DWORD error = GetLastError();
     if (error != ERROR_SHARING_VIOLATION && error != ERROR_LOCK_VIOLATION)
       windows_error("cannot open compilation lock", error);
     Sleep(50);
   }
   BY_HANDLE_FILE_INFORMATION info{};
-  if (!GetFileInformationByHandle(impl_->handle, &info))
+  if (!GetFileInformationByHandle(impl_->handle.get(), &info))
     windows_error("cannot inspect compilation lock", GetLastError());
   if (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)
     throw std::runtime_error{"compilation lock cannot be a symbolic link"};
@@ -239,34 +240,20 @@ std::size_t terminal_width() {
 process_result run_rocq(const std::vector<std::filesystem::path>& arguments, stdout_mode output) {
   bool discard_stdout = output == stdout_mode::discard;
 #ifdef _WIN32
-  class handle {
-   public:
-    explicit handle(HANDLE value) : value_{value} {}
-    ~handle() {
-      if (value_ && value_ != INVALID_HANDLE_VALUE) CloseHandle(value_);
-    }
-    handle(const handle&) = delete;
-    handle& operator=(const handle&) = delete;
-    HANDLE get() const { return value_; }
-
-   private:
-    HANDLE value_;
-  };
-
   auto executable = find_rocq();
   SECURITY_ATTRIBUTES attributes{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
-  handle input{CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &attributes, OPEN_EXISTING,
-                           FILE_ATTRIBUTE_NORMAL, nullptr)};
+  unique_handle input{CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &attributes, OPEN_EXISTING,
+                                  FILE_ATTRIBUTE_NORMAL, nullptr)};
   if (input.get() == INVALID_HANDLE_VALUE) windows_error("cannot open null input for Rocq", GetLastError());
 
   HANDLE error_copy = nullptr;
   if (!DuplicateHandle(GetCurrentProcess(), GetStdHandle(STD_ERROR_HANDLE), GetCurrentProcess(), &error_copy, 0, TRUE,
                        DUPLICATE_SAME_ACCESS))
     windows_error("cannot redirect Rocq diagnostics", GetLastError());
-  handle error_output{error_copy};
-  handle null_output{discard_stdout ? CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                                  &attributes, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)
-                                    : nullptr};
+  unique_handle error_output{error_copy};
+  unique_handle null_output{discard_stdout ? CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                                         &attributes, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)
+                                           : nullptr};
   if (discard_stdout && null_output.get() == INVALID_HANDLE_VALUE)
     windows_error("cannot redirect Rocq output", GetLastError());
 
@@ -285,8 +272,8 @@ process_result run_rocq(const std::vector<std::filesystem::path>& arguments, std
     if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) not_found();
     windows_error("cannot start Rocq", error);
   }
-  handle process{info.hProcess};
-  handle thread{info.hThread};
+  unique_handle process{info.hProcess};
+  unique_handle thread{info.hThread};
   if (WaitForSingleObject(process.get(), INFINITE) != WAIT_OBJECT_0)
     windows_error("cannot wait for Rocq", GetLastError());
   DWORD exit_code = 0;
