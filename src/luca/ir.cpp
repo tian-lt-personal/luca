@@ -14,6 +14,8 @@ namespace luca::ir {
 namespace {
 
 constexpr std::size_t max_ir_nesting = 512;
+enum class binding_visibility : bool { hidden, visible };
+enum class unbound_locals : bool { reject, preserve };
 
 auto nesting_error(source_range loc) {
   return [loc] { return ir_error{loc, "IR expression nesting limit exceeded"}; };
@@ -45,24 +47,24 @@ namespace detail {
 class builder {
  public:
   explicit builder(const ast::program& source) : source_{source}, result_{ast::source_text(source)} {
-    nat_ = primitive("Nat", builtin::nat);
+    nat_ = primitive("Nat", builtin::nat, std::nullopt);
     auto zero = primitive("Zero", builtin::zero, nat_);
     auto succ = primitive("Succ", builtin::succ, nat_);
     families_.emplace(nat_.index, family_info{0, {}, {zero, succ}, {}, {}});
     constructors_.emplace(zero.index, constructor_info{nat_, {}, {}, std::nullopt});
     constructors_.emplace(succ.index, constructor_info{nat_, {std::nullopt}, {}, std::nullopt});
-    primitive("Z", builtin::Z);
-    boolean_ = primitive("Bool", builtin::boolean);
+    primitive("Z", builtin::Z, std::nullopt);
+    boolean_ = primitive("Bool", builtin::boolean, std::nullopt);
     auto false_ctor = primitive("False", builtin::false_, boolean_);
     auto true_ctor = primitive("True", builtin::true_, boolean_);
     families_.emplace(boolean_.index, family_info{0, {}, {false_ctor, true_ctor}, {}, {}});
     constructors_.emplace(false_ctor.index, constructor_info{boolean_, {}, {}, std::nullopt});
     constructors_.emplace(true_ctor.index, constructor_info{boolean_, {}, {}, std::nullopt});
-    auto equality = primitive("Eq", builtin::equality);
+    auto equality = primitive("Eq", builtin::equality, std::nullopt);
     auto refl = primitive("refl", builtin::refl, equality);
     families_.emplace(equality.index, family_info{2, {std::nullopt}, {refl}, {}, {}});
     constructors_.emplace(refl.index, constructor_info{equality, {}, {}, std::nullopt});
-    primitive("cong", builtin::congruence);
+    primitive("cong", builtin::congruence, std::nullopt);
   }
 
   luca::ir::core_module build() {
@@ -89,14 +91,14 @@ class builder {
 
   std::string name(const ast::identifier& id) const { return std::string(ast::source_text(source_, id.loc)); }
 
-  global_id primitive(std::string spelling, builtin value, std::optional<global_id> family = {}) {
+  global_id primitive(std::string spelling, builtin value, std::optional<global_id> family) {
     global_id id{result_.globals_.size()};
     globals_.emplace(spelling, id);
     result_.globals_.push_back(global{std::move(spelling), global_kind::builtin, value, family, std::nullopt});
     return id;
   }
 
-  global_id reserve(const ast::identifier& source, global_kind kind, std::optional<global_id> family = {}) {
+  global_id reserve(const ast::identifier& source, global_kind kind, std::optional<global_id> family) {
     auto spelling = name(source);
     if (globals_.contains(spelling)) fail(source.loc, "duplicate global name '" + spelling + "'");
     if (scheme_names_.contains(spelling))
@@ -109,14 +111,16 @@ class builder {
   void expose(global_id id) { globals_.emplace(result_.get(id).name, id); }
 
   local_id bind(std::string spelling, std::optional<term_id> type, std::optional<source_range> loc,
-                bool visible = true) {
+                binding_visibility visibility) {
     local_id id{result_.locals_.size()};
     result_.locals_.push_back(local{std::move(spelling), type, loc});
-    if (visible) scope_.emplace_back(result_.get(id).name, id);
+    if (visibility == binding_visibility::visible) scope_.emplace_back(result_.get(id).name, id);
     return id;
   }
 
-  local_id bind(const ast::identifier& id, std::optional<term_id> type = {}) { return bind(name(id), type, id.loc); }
+  local_id bind(const ast::identifier& id, std::optional<term_id> type) {
+    return bind(name(id), type, id.loc, binding_visibility::visible);
+  }
 
   std::vector<local_id> bindings(const std::vector<ast::binder>& parameters) {
     std::flat_set<std::string> seen;
@@ -208,7 +212,7 @@ class builder {
             },
             [&](const ast::arrow_expr& e) {
               auto domain = expression(e.domain);
-              auto parameter = bind("", domain, std::nullopt, false);
+              auto parameter = bind("", domain, std::nullopt, binding_visibility::hidden);
               auto body = expression(e.codomain);
               return add(expr.loc, product{parameter, body});
             },
@@ -262,21 +266,21 @@ class builder {
 
   using substitutions = std::flat_map<std::size_t, term_id>;
 
-  bool can_instantiate(term_id id, const substitutions& replacements, bool preserve_locals = false) const {
+  bool can_instantiate(term_id id, const substitutions& replacements, unbound_locals locals) const {
     return std::visit(luca::detail::cases{
-                          [&](const local_ref& ref) { return preserve_locals || replacements.contains(ref.id.index); },
+                          [&](const local_ref& ref) {
+                            return locals == unbound_locals::preserve || replacements.contains(ref.id.index);
+                          },
                           [](const global_ref&) { return true; },
                           [](const sort& s) { return s.kind == sort_kind::prop; }, [](const literal&) { return true; },
                           [&](const application& app) {
-                            if (!can_instantiate(app.function, replacements, preserve_locals)) return false;
-                            return std::all_of(app.arguments.begin(), app.arguments.end(), [&](term_id arg) {
-                              return can_instantiate(arg, replacements, preserve_locals);
-                            });
+                            if (!can_instantiate(app.function, replacements, locals)) return false;
+                            return std::all_of(app.arguments.begin(), app.arguments.end(),
+                                               [&](term_id arg) { return can_instantiate(arg, replacements, locals); });
                           },
                           [&](const arithmetic& op) {
-                            return std::all_of(op.operands.begin(), op.operands.end(), [&](term_id arg) {
-                              return can_instantiate(arg, replacements, preserve_locals);
-                            });
+                            return std::all_of(op.operands.begin(), op.operands.end(),
+                                               [&](term_id arg) { return can_instantiate(arg, replacements, locals); });
                           },
                           [](const auto&) { return false; }},
                       result_.get(id).value);
@@ -303,7 +307,7 @@ class builder {
   }
 
   std::optional<term_id> instantiated_type(std::optional<term_id> type, const substitutions& replacements) {
-    if (!type || !can_instantiate(*type, replacements)) return std::nullopt;
+    if (!type || !can_instantiate(*type, replacements, unbound_locals::reject)) return std::nullopt;
     return instantiate(*type, replacements);
   }
 
@@ -389,7 +393,8 @@ class builder {
 
     auto size = scope_.size();
     std::flat_set<std::string> motive_names;
-    local_id subject = e.as_name ? bind(*e.as_name) : bind("", std::nullopt, std::nullopt, false);
+    local_id subject =
+        e.as_name ? bind(*e.as_name, std::nullopt) : bind("", std::nullopt, std::nullopt, binding_visibility::hidden);
     if (e.as_name) motive_names.insert(name(*e.as_name));
     std::vector<local_id> indices;
     auto index_substitutions = family_substitutions(info, known);
@@ -401,7 +406,7 @@ class builder {
         if (!motive_names.insert(spelling).second) fail(index.loc, "duplicate motive binder '" + spelling + "'");
         indices.push_back(bind(index, type));
       } else {
-        indices.push_back(bind("", type, std::nullopt, false));
+        indices.push_back(bind("", type, std::nullopt, binding_visibility::hidden));
       }
       if (i < info.indices.size()) index_substitutions.emplace(info.indices[i].index, local_term(indices.back(), loc));
     }
@@ -450,7 +455,7 @@ class builder {
   }
 
   void add_inductive(const ast::inductive_dcl& d) {
-    auto id = reserve(d.name, global_kind::inductive);
+    auto id = reserve(d.name, global_kind::inductive, std::nullopt);
     const auto& spelling = result_.get(id).name;
     for (auto suffix : scheme_suffixes) {
       auto scheme = spelling + std::string(suffix);
@@ -516,7 +521,7 @@ class builder {
   void add_definition(const ast::identifier& source_name, const std::vector<ast::binder>& source_params,
                       const ast::expr& source_type, const std::optional<ast::identifier>& source_decreases,
                       const ast::expr& source_body, definition_role role, source_range loc) {
-    auto id = reserve(source_name, global_kind::definition);
+    auto id = reserve(source_name, global_kind::definition, std::nullopt);
     auto size = scope_.size();
     auto params = bindings(source_params);
     auto result_type = expression(source_type);
@@ -539,7 +544,7 @@ class builder {
   }
 
   void add_test(const ast::test_dcl& d) {
-    auto id = reserve(d.name, global_kind::definition);
+    auto id = reserve(d.name, global_kind::definition, std::nullopt);
     auto type = global_term(boolean_, d.loc);
     expose(id);
     self_ = id;
@@ -551,7 +556,7 @@ class builder {
     definition_indices_[id.index] = result_.declarations_.size() - 1;
   }
 
-  void infer_motive(term_id id, std::optional<term_id> expected = {}) {
+  void infer_motive(term_id id, std::optional<term_id> expected) {
     auto node = result_.get(id);
     luca::detail::nesting_guard<max_ir_nesting> guard{motive_depth_, nesting_error(node.loc)};
     if (auto* match = std::get_if<case_expr>(&node.value)) {
@@ -576,7 +581,7 @@ class builder {
           else
             replacements.emplace(key, local_term(match->return_motive.subject, node.loc));
         }
-        if (supported && can_instantiate(*expected, replacements, true)) {
+        if (supported && can_instantiate(*expected, replacements, unbound_locals::preserve)) {
           auto result = instantiate(*expected, replacements);
           auto& motive = std::get<case_expr>(result_.terms_[id.index].value).return_motive;
           motive.origin = motive_origin::inferred;
@@ -584,40 +589,41 @@ class builder {
           match->return_motive = motive;
         }
       }
-      infer_motive(match->scrutinee);
+      infer_motive(match->scrutinee, std::nullopt);
       std::optional<term_id> branch_expected;
       if (match->return_motive.result) {
-        infer_motive(*match->return_motive.result);
+        infer_motive(*match->return_motive.result, std::nullopt);
         if (std::holds_alternative<global_ref>(result_.get(*match->return_motive.result).value))
           branch_expected = match->return_motive.result;
       }
       for (const auto& branch : match->branches) infer_motive(branch.body, branch_expected);
     } else if (auto* binding = std::get_if<let>(&node.value)) {
       auto type = result_.get(binding->binding).type;
-      if (type) infer_motive(*type);
+      if (type) infer_motive(*type, std::nullopt);
       infer_motive(binding->value, type);
       infer_motive(binding->body, expected);
     } else if (auto* fun = std::get_if<lambda>(&node.value)) {
       auto type = result_.get(fun->parameter).type;
-      if (type) infer_motive(*type);
+      if (type) infer_motive(*type, std::nullopt);
       std::optional<term_id> body_expected;
       if (expected) {
         if (const auto* product = std::get_if<ir::product>(&result_.get(*expected).value)) {
           auto parameter = product->parameter;
           auto body = product->body;
           substitutions replacements{{parameter.index, local_term(fun->parameter, node.loc)}};
-          if (can_instantiate(body, replacements, true)) body_expected = instantiate(body, replacements);
+          if (can_instantiate(body, replacements, unbound_locals::preserve))
+            body_expected = instantiate(body, replacements);
         }
       }
       infer_motive(fun->body, body_expected);
     } else if (auto* pi = std::get_if<product>(&node.value)) {
-      if (auto type = result_.get(pi->parameter).type) infer_motive(*type);
-      infer_motive(pi->body);
+      if (auto type = result_.get(pi->parameter).type) infer_motive(*type, std::nullopt);
+      infer_motive(pi->body, std::nullopt);
     } else if (auto* app = std::get_if<application>(&node.value)) {
-      infer_motive(app->function);
-      for (auto arg : app->arguments) infer_motive(arg);
+      infer_motive(app->function, std::nullopt);
+      for (auto arg : app->arguments) infer_motive(arg, std::nullopt);
     } else if (auto* op = std::get_if<arithmetic>(&node.value)) {
-      for (auto operand : op->operands) infer_motive(operand);
+      for (auto operand : op->operands) infer_motive(operand, std::nullopt);
     }
   }
 
@@ -629,7 +635,7 @@ class builder {
   std::optional<numeric_type> numeric_type_of(term_id id) const {
     const auto* ref = std::get_if<global_ref>(&result_.get(id).value);
     if (!ref) return std::nullopt;
-    const auto primitive = result_.get(ref->id).primitive;
+    auto primitive = result_.get(ref->id).primitive;
     if (primitive == builtin::nat) return numeric_type::nat;
     if (primitive == builtin::Z) return numeric_type::Z;
     return std::nullopt;
@@ -675,7 +681,7 @@ class builder {
         node.value);
   }
 
-  void constrain_number(term_id id, std::optional<numeric_type> expected = {}) {
+  void constrain_number(term_id id, std::optional<numeric_type> expected) {
     auto& node = result_.terms_.at(id.index);
     luca::detail::nesting_guard<max_ir_nesting> guard{numeric_depth_, nesting_error(node.loc)};
     if (auto* number = std::get_if<literal>(&node.value)) {
@@ -692,7 +698,7 @@ class builder {
         constrain_number(operand, type);
       }
     } else if (auto* app = std::get_if<application>(&node.value)) {
-      constrain_number(app->function);
+      constrain_number(app->function, std::nullopt);
       std::vector<std::optional<numeric_type>> arguments(app->arguments.size());
       if (const auto* callee = std::get_if<global_ref>(&result_.get(app->function).value)) {
         auto primitive = result_.get(callee->id).primitive;
@@ -709,29 +715,29 @@ class builder {
       }
       for (std::size_t i = 0; i < app->arguments.size(); ++i) constrain_number(app->arguments[i], arguments[i]);
     } else if (auto* pi = std::get_if<product>(&node.value)) {
-      constrain_number(*result_.get(pi->parameter).type);
-      constrain_number(pi->body);
+      constrain_number(*result_.get(pi->parameter).type, std::nullopt);
+      constrain_number(pi->body, std::nullopt);
     } else if (auto* fun = std::get_if<lambda>(&node.value)) {
-      constrain_number(*result_.get(fun->parameter).type);
-      constrain_number(fun->body);
+      constrain_number(*result_.get(fun->parameter).type, std::nullopt);
+      constrain_number(fun->body, std::nullopt);
     } else if (auto* binding = std::get_if<let>(&node.value)) {
       auto type = *result_.get(binding->binding).type;
-      constrain_number(type);
+      constrain_number(type, std::nullopt);
       constrain_number(binding->value, numeric_type_of(type));
       constrain_number(binding->body, expected);
     } else if (auto* match = std::get_if<case_expr>(&node.value)) {
-      constrain_number(match->scrutinee);
+      constrain_number(match->scrutinee, std::nullopt);
       for (auto index : match->return_motive.indices)
-        if (auto type = result_.get(index).type) constrain_number(*type);
-      if (auto type = result_.get(match->return_motive.subject).type) constrain_number(*type);
+        if (auto type = result_.get(index).type) constrain_number(*type, std::nullopt);
+      if (auto type = result_.get(match->return_motive.subject).type) constrain_number(*type, std::nullopt);
       std::optional<numeric_type> branch_type;
       if (match->return_motive.result) {
-        constrain_number(*match->return_motive.result);
+        constrain_number(*match->return_motive.result, std::nullopt);
         branch_type = numeric_type_of(*match->return_motive.result);
       }
       for (const auto& branch : match->branches) {
         for (auto field : branch.fields)
-          if (auto type = result_.get(field).type) constrain_number(*type);
+          if (auto type = result_.get(field).type) constrain_number(*type, std::nullopt);
         constrain_number(branch.body, branch_type);
       }
     }
@@ -743,18 +749,20 @@ class builder {
     for (const auto& declaration : result_.declarations_) {
       std::visit(luca::detail::cases{[&](const inductive& d) {
                                        for (auto parameter : d.parameters)
-                                         constrain_number(*result_.get(parameter).type);
-                                       for (auto index : d.indices) constrain_number(*result_.get(index).type);
-                                       constrain_number(d.result_sort);
+                                         constrain_number(*result_.get(parameter).type, std::nullopt);
+                                       for (auto index : d.indices)
+                                         constrain_number(*result_.get(index).type, std::nullopt);
+                                       constrain_number(d.result_sort, std::nullopt);
                                        for (const auto& ctor : d.constructors) {
-                                         for (auto field : ctor.fields) constrain_number(*result_.get(field).type);
-                                         constrain_number(ctor.result_type);
+                                         for (auto field : ctor.fields)
+                                           constrain_number(*result_.get(field).type, std::nullopt);
+                                         constrain_number(ctor.result_type, std::nullopt);
                                        }
                                      },
                                      [&](const definition& d) {
                                        for (auto parameter : d.parameters)
-                                         constrain_number(*result_.get(parameter).type);
-                                       constrain_number(d.result_type);
+                                         constrain_number(*result_.get(parameter).type, std::nullopt);
+                                       constrain_number(d.result_type, std::nullopt);
                                        constrain_number(d.body, numeric_type_of(d.result_type));
                                      }},
                  declaration);

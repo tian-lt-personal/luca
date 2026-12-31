@@ -16,20 +16,72 @@ namespace {
 std::string emit(std::string source) {
   auto ast = luca::parse(std::move(source));
   auto mod = luca::ir::lower(ast);
-  return luca::emit_v(mod);
+  return luca::emit_v(mod, "Luca");
 }
 
 TEST(EmitV, Emit_WithSimpleDefinitions_ShouldPreserveNamesAndBuiltinsSucc) {
-  EXPECT_EQ(emit("function identity(b: Bool) -> Bool = b. test chosen = identity(True)."),
-            "From Stdlib Require Import Arith Bool ZArith.\n"
-            "Set Elimination Schemes.\n"
-            "Set Universe Polymorphism.\n\n"
-            "Module Luca.\n\n"
-            "Definition identity (b : (@Corelib.Init.Datatypes.bool)) : (@Corelib.Init.Datatypes.bool) :=\n"
-            "  b.\n\n"
-            "Definition chosen : (@Corelib.Init.Datatypes.bool) :=\n"
-            "  ((@Luca.identity) (@Corelib.Init.Datatypes.true)).\n\n"
-            "End Luca.\n");
+  EXPECT_EQ(
+      emit("function identity(b: Bool) -> Bool = b. test chosen = identity(True)."),
+      "From Stdlib Require Import Arith Bool ZArith.\n"
+      "Set Elimination Schemes.\n"
+      "Set Universe Polymorphism.\n\n"
+      "Module Luca.\n\n"
+      "Definition identity (b : (@Corelib.Init.Datatypes.bool)) : (@Corelib.Init.Datatypes.bool) :=\n"
+      "  b.\n\n"
+      "Definition chosen : (@Corelib.Init.Datatypes.bool) :=\n"
+      "  ((@Luca.identity) (@Corelib.Init.Datatypes.true)).\n\n"
+      "End Luca.\n\n"
+      "Goal (@Corelib.Init.Logic.eq Corelib.Init.Datatypes.bool (@Luca.chosen) Corelib.Init.Datatypes.true).\n"
+      "Proof. exact (@Corelib.Init.Logic.eq_refl Corelib.Init.Datatypes.bool Corelib.Init.Datatypes.true). Qed.\n");
+}
+
+TEST(EmitV, Emit_WithTestObligations_ShouldUseAllocatedNamesSucc) {
+  auto ast = luca::parse("function Luca() -> Bool = True. test fix = Luca. test Unnamed_thm = True.");
+  auto mod = luca::ir::lower(ast);
+  auto output = luca::emit_v(mod, "Luca");
+  EXPECT_NE(output.find("Definition Luca_luca"), std::string::npos);
+  EXPECT_NE(output.find("End Luca."), std::string::npos);
+  EXPECT_NE(output.find("(@Luca.fix_luca) Corelib.Init.Datatypes.true"), std::string::npos);
+  EXPECT_NE(output.find("(@Luca.Unnamed_thm) Corelib.Init.Datatypes.true"), std::string::npos);
+}
+
+TEST(EmitV, Emit_WithRequestedModuleName_ShouldUseItInReferencesSucc) {
+  auto ast = luca::parse("function identity(b: Bool) -> Bool = b. test result = identity(True).");
+  auto mod = luca::ir::lower(ast);
+  auto output = luca::emit_v(mod, "Custom");
+  EXPECT_NE(output.find("Module Custom."), std::string::npos);
+  EXPECT_NE(output.find("(@Custom.identity)"), std::string::npos);
+  EXPECT_NE(output.find("(@Custom.result)"), std::string::npos);
+  EXPECT_NE(output.find("End Custom."), std::string::npos);
+}
+
+TEST(EmitV, Emit_WithModuleNameMatchingInductiveScheme_ShouldAvoidCollisionSucc) {
+  auto ast = luca::parse("inductive Tree : Type { Leaf; }. test good = True.");
+  auto mod = luca::ir::lower(ast);
+  auto output = luca::emit_v(mod, "Tree_ind");
+  EXPECT_NE(output.find("Module Tree_ind."), std::string::npos);
+  EXPECT_NE(output.find("Inductive Tree_luca"), std::string::npos);
+  EXPECT_NE(output.find("(@Tree_ind.good)"), std::string::npos);
+}
+
+TEST(EmitV, RocqModuleName_WithFilenames_ShouldProduceSafeNamesSucc) {
+  EXPECT_EQ(luca::rocq_module_name("example"), "example");
+  EXPECT_EQ(luca::rocq_module_name("my-file"), "my_file");
+  EXPECT_EQ(luca::rocq_module_name("9name"), "Luca_9name");
+  EXPECT_EQ(luca::rocq_module_name("Type"), "Luca_Type");
+  EXPECT_EQ(luca::rocq_module_name("Import"), "Luca_Import");
+  EXPECT_EQ(luca::rocq_module_name("Export"), "Luca_Export");
+  EXPECT_EQ(luca::rocq_module_name(""), "Luca_");
+  EXPECT_EQ(luca::rocq_module_name("_"), "Luca__");
+  EXPECT_EQ(luca::rocq_module_name("\xc3\xa9"), "Luca___");
+}
+
+TEST(EmitV, Emit_WithNonAsciiModuleName_ShouldPreserveNameSucc) {
+  auto ast = luca::parse("test good = True.");
+  auto mod = luca::ir::lower(ast);
+  auto output = luca::emit_v(mod, "\xc3\xa9");
+  EXPECT_NE(output.find("Module \xc3\xa9."), std::string::npos);
+  EXPECT_NE(output.find("(@\xc3\xa9.good)"), std::string::npos);
 }
 
 TEST(EmitV, Emit_WithInductiveFallbackSchemeCollisions_ShouldPreserveValidNamesSucc) {
@@ -71,9 +123,9 @@ TEST(EmitV, Emit_WithLocalShadowingAndModuleCollision_ShouldPreserveBindingsSucc
 function Luca(x: Bool) -> Bool = x.
 function f(x: Bool) -> Bool = let x: Bool = x in Luca(x).
 )");
-  EXPECT_NE(result.find("Module Luca_1."), std::string::npos);
-  EXPECT_NE(result.find("Definition Luca (x"), std::string::npos);
-  EXPECT_NE(result.find("(let x : (@Corelib.Init.Datatypes.bool) := x in ((@Luca_1.Luca) x))"), std::string::npos);
+  EXPECT_NE(result.find("Module Luca."), std::string::npos);
+  EXPECT_NE(result.find("Definition Luca_luca (x"), std::string::npos);
+  EXPECT_NE(result.find("(let x : (@Corelib.Init.Datatypes.bool) := x in ((@Luca.Luca_luca) x))"), std::string::npos);
 }
 
 TEST(EmitV, Emit_WithUnresolvedNumber_ShouldReportSourceLocationFail) {
@@ -81,7 +133,7 @@ TEST(EmitV, Emit_WithUnresolvedNumber_ShouldReportSourceLocationFail) {
   auto ast = luca::parse(std::string(source));
   auto mod = luca::ir::lower(ast);
   try {
-    (void)luca::emit_v(mod);
+    (void)luca::emit_v(mod, "Luca");
     FAIL() << "expected an emission error";
   } catch (const luca::emit_error& error) {
     EXPECT_EQ(error.diag.message, "unresolved numeric type");
@@ -93,12 +145,12 @@ TEST(EmitV, Emit_WithSharedUniverseMeta_ShouldPreserveItsIdentitySucc) {
   auto ast = luca::parse("function f(A: Type) -> Type = A.");
   auto mod = luca::ir::lower(ast);
   const auto& definition = std::get<luca::ir::definition>(mod.declarations().front());
-  const auto parameter_type = *mod.get(definition.parameters.front()).type;
+  auto parameter_type = *mod.get(definition.parameters.front()).type;
   auto& result = const_cast<luca::ir::term&>(mod.get(definition.result_type));
   std::get<luca::ir::sort>(result.value).level = std::get<luca::ir::sort>(mod.get(parameter_type).value).level;
-  auto output = luca::emit_v(mod);
+  auto output = luca::emit_v(mod, "Luca");
   EXPECT_NE(output.find("Universe luca_u0."), std::string::npos);
-  const auto first = output.find("Type@{luca_u0}");
+  auto first = output.find("Type@{luca_u0}");
   ASSERT_NE(first, std::string::npos);
   EXPECT_NE(output.find("Type@{luca_u0}", first + 1), std::string::npos);
   EXPECT_EQ(output.find("luca_u1"), std::string::npos);
@@ -109,7 +161,7 @@ TEST(EmitV, Emit_WithConstructorReferencedInItsInductive_ShouldReportUnsupported
   auto ast = luca::parse(std::string(source));
   auto mod = luca::ir::lower(ast);
   try {
-    (void)luca::emit_v(mod);
+    (void)luca::emit_v(mod, "Luca");
     FAIL() << "expected an emission error";
   } catch (const luca::emit_error& error) {
     EXPECT_EQ(error.diag.message, "cannot reference a constructor while its inductive is being declared");
@@ -123,7 +175,7 @@ TEST(EmitV, Emit_WithExplicitUniverseContext_ShouldRejectRatherThanDiscardFail) 
   auto& declaration = const_cast<luca::ir::declaration&>(mod.declarations().front());
   std::get<luca::ir::definition>(declaration).universes = luca::ir::universe_context{};
   try {
-    (void)luca::emit_v(mod);
+    (void)luca::emit_v(mod, "Luca");
     FAIL() << "expected an emission error";
   } catch (const luca::emit_error& error) {
     EXPECT_EQ(error.diag.message, "explicit universe contexts are not supported");
@@ -137,7 +189,7 @@ TEST(EmitV, Emit_WithExplicitUniverseInstance_ShouldRejectRatherThanDiscardFail)
   auto& term = const_cast<luca::ir::term&>(mod.get(definition.body));
   std::get<luca::ir::global_ref>(term.value).universe_instance = std::vector<luca::ir::universe_level>{};
   try {
-    (void)luca::emit_v(mod);
+    (void)luca::emit_v(mod, "Luca");
     FAIL() << "expected an emission error";
   } catch (const luca::emit_error& error) {
     EXPECT_EQ(error.diag.message, "explicit universe instances are not supported");

@@ -1,7 +1,6 @@
 #include <array>
 #include <cctype>
 #include <cstddef>
-#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -10,18 +9,8 @@
 #include <string>
 #include <string_view>
 #include <system_error>
-
-#ifdef _WIN32
-#include <io.h>
-
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#else
-#include <sys/ioctl.h>
-#include <unistd.h>
-#endif
+#include <utility>
+#include <vector>
 
 #include <cxxopts.hpp>
 
@@ -30,19 +19,25 @@
 #include "luca/emit.hpp"
 #include "luca/ir.hpp"
 #include "luca/parser.hpp"
+#include "os.hpp"
 
 namespace {
 
 enum class action { parse, compile, dump_ast, dump_ir };
 
-std::optional<std::string> run(action operation, const std::string& source, std::string_view filename) {
+std::string module_name_for_file(const std::string& path) {
+  return luca::rocq_module_name(path_utf8(path_from_utf8(path).stem()));
+}
+
+std::optional<std::string> run(action operation, const std::string& source, std::string_view filename,
+                               std::string_view module_name) {
   try {
     auto program = luca::parse(source);
     if (operation == action::parse) return std::string{};
     if (operation == action::dump_ast) return luca::dump(program);
     auto module = luca::ir::lower(program);
     if (operation == action::dump_ir) return luca::dump(module);
-    return luca::emit_v(module);
+    return luca::emit_v(module, module_name);
   } catch (const luca::diagnostic_error& error) {
     std::cerr << luca::render(error.diag, source, filename);
     return std::nullopt;
@@ -53,7 +48,7 @@ std::string read_source(const std::string& path) {
   std::ifstream file;
   std::istream* input = &std::cin;
   if (path != "-") {
-    file.open(path, std::ios::binary);
+    file.open(path_from_utf8(path), std::ios::binary);
     if (!file) throw std::runtime_error("cannot open input '" + path + "'");
     input = &file;
   }
@@ -71,33 +66,91 @@ void write_output(const std::string& path, const std::string& content) {
     if (!std::cout) throw std::runtime_error{"cannot write standard output"};
     return;
   }
-  std::ofstream output(path, std::ios::binary);
+  std::ofstream output(path_from_utf8(path), std::ios::binary);
   if (!output) throw std::runtime_error("cannot open output '" + path + "'");
   output << content;
   output.close();
   if (!output) throw std::runtime_error("cannot write output '" + path + "'");
 }
 
-bool is_terminal() {
-#ifdef _WIN32
-  return _isatty(_fileno(stdin)) != 0;
-#else
-  return isatty(fileno(stdin)) != 0;
-#endif
+std::string process_status(const process_result& result) {
+  if (result.signal) return "terminated by signal " + std::to_string(*result.signal);
+  return "exit status " + std::to_string(result.exit_code);
 }
 
-std::size_t terminal_width() {
-#ifdef _WIN32
-  CONSOLE_SCREEN_BUFFER_INFO info{};
-  if (GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &info)) {
-    const int width = info.srWindow.Right - info.srWindow.Left + 1;
-    if (width > 0) return static_cast<std::size_t>(width);
+void detect_rocq() {
+  auto result = run_rocq({"--print-version"}, stdout_mode::discard);
+  if (!result.succeeded()) throw std::runtime_error("cannot initialize Rocq: " + process_status(result));
+}
+
+std::filesystem::path module_directory(const std::filesystem::path& root, std::string_view module_name) {
+  auto directory = std::filesystem::absolute(root);
+  std::filesystem::create_directories(directory);
+  auto module = directory / ("module-" + std::string(module_name));
+  ensure_private_directory(module);
+  return module;
+}
+
+void remove_generated_file(const std::filesystem::path& path) {
+  std::error_code error;
+  auto status = std::filesystem::symlink_status(path, error);
+  if (error && error != std::errc::no_such_file_or_directory)
+    throw std::filesystem::filesystem_error{"cannot inspect generated file", path, error};
+  if (std::filesystem::is_directory(status))
+    throw std::runtime_error("generated file is a directory: " + path_utf8(path));
+  std::filesystem::remove(path);
+}
+
+class compilation_workspace {
+ public:
+  compilation_workspace(const std::filesystem::path& root, std::string_view module_name)
+      : directory_{module_directory(root, module_name)}, module_name_(module_name), lock_{directory_ / ".lock"} {
+    for (std::string_view suffix : std::array<std::string_view, 5>{".vo", ".vos", ".vok", ".glob", ".v"})
+      remove_generated_file(directory_ / (module_name_ + std::string(suffix)));
+    remove_generated_file(directory_ / ("." + module_name_ + ".aux"));
   }
-#else
-  winsize size{};
-  if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0 && size.ws_col > 0) return size.ws_col;
-#endif
-  return 80;
+
+  std::filesystem::path generated() const { return directory_ / (module_name_ + ".v"); }
+
+ private:
+  std::filesystem::path directory_;
+  std::string module_name_;
+  file_lock lock_;
+};
+
+class temporary_directory {
+ public:
+  explicit temporary_directory(std::filesystem::path path) : path_{std::move(path)} {}
+  ~temporary_directory() {
+    std::error_code error;
+    std::filesystem::remove_all(path_, error);
+  }
+  temporary_directory(const temporary_directory&) = delete;
+  temporary_directory& operator=(const temporary_directory&) = delete;
+
+ private:
+  std::filesystem::path path_;
+};
+
+bool check_rocq(const std::string& source, const compilation_workspace& workspace) {
+  auto generated = workspace.generated();
+  {
+    std::ofstream file{generated, std::ios::binary};
+    if (!file) throw std::runtime_error("cannot open generated Rocq source '" + path_utf8(generated) + "'");
+    file << source;
+    file.close();
+    if (!file) throw std::runtime_error("cannot write generated Rocq source '" + path_utf8(generated) + "'");
+  }
+  detect_rocq();
+  std::cout.flush();
+  // The file and its enclosed module intentionally share a name.
+  auto result = run_rocq({"compile", "-q", "-color", "no", "-noglob", "-w", "-masking-absolute-name", generated},
+                         stdout_mode::forward_to_stderr);
+  if (!result.succeeded()) {
+    std::cerr << "luca: Rocq could not check '" << path_utf8(generated) << "' (" << process_status(result) << ")\n";
+    return false;
+  }
+  return true;
 }
 
 std::string_view trim(std::string_view text) {
@@ -108,6 +161,7 @@ std::string_view trim(std::string_view text) {
 
 void repl_help() {
   std::cout << "Enter LUCA declarations ending in '.'.\n"
+               ":prove  Check the current program with Rocq\n"
                ":rocq   Show the generated Rocq module\n"
                ":ast    Dump the syntax tree\n"
                ":ir     Dump the resolved IR\n"
@@ -119,9 +173,13 @@ void repl_help() {
 }
 
 int repl() {
-  const bool interactive = is_terminal();
+  auto session = unique_directory(std::filesystem::temp_directory_path(), "luca-repl-");
+  temporary_directory cleanup{session};
+  auto directory = session / ".luca-compile";
+  std::filesystem::create_directory(directory);
+  bool interactive = is_terminal();
   if (interactive) {
-    std::cout << "LUCA REPL: declarations are translated to Rocq, not evaluated.\n";
+    std::cout << "LUCA REPL: use :prove to check declarations with Rocq.\n";
     repl_help();
   }
   std::string accepted;
@@ -132,10 +190,10 @@ int repl() {
   for (;;) {
     if (interactive) std::cout << (has_pending ? "... " : ">>> ") << std::flush;
     if (!std::getline(std::cin, line)) break;
-    const auto command = trim(line);
+    auto command = trim(line);
     if (command.starts_with(':') &&
         (!has_pending || command == ":quit" || command == ":help" || command == ":abort" || command == ":reset" ||
-         command == ":source" || command == ":rocq" || command == ":ast" || command == ":ir")) {
+         command == ":source" || command == ":prove" || command == ":rocq" || command == ":ast" || command == ":ir")) {
       if (command == ":quit") break;
       if (command == ":help") {
         repl_help();
@@ -151,10 +209,25 @@ int repl() {
         failed = true;
       } else if (command == ":source") {
         std::cout << accepted;
+      } else if (command == ":prove") {
+        try {
+          compilation_workspace workspace{directory, "Repl"};
+          if (auto emitted = run(action::compile, accepted, "<repl>", "Repl")) {
+            if (check_rocq(*emitted, workspace))
+              std::cout << "Rocq check passed\n";
+            else
+              failed = true;
+          } else {
+            failed = true;
+          }
+        } catch (const std::exception& error) {
+          std::cerr << "luca: " << error.what() << '\n';
+          failed = true;
+        }
       } else if (command == ":rocq" || command == ":ast" || command == ":ir") {
         std::cout << std::string(terminal_width(), '-') << '\n';
         auto operation = command == ":rocq" ? action::compile : command == ":ast" ? action::dump_ast : action::dump_ir;
-        if (auto result = run(operation, accepted, "<repl>")) std::cout << *result;
+        if (auto result = run(operation, accepted, "<repl>", "Repl")) std::cout << *result;
       } else {
         std::cerr << "luca: unknown REPL command '" << command << "'\n";
         failed = true;
@@ -162,11 +235,11 @@ int repl() {
       continue;
     }
     for (std::size_t i = 0; i < line.size(); ++i) {
-      const char ch = line[i];
+      char ch = line[i];
       if (ch == '/' && i + 1 < line.size() && line[i + 1] == '/') {
         if (has_pending) {
           pending.append(line, i);
-        } else if (!run(action::parse, accepted + line.substr(i) + '\n', "<repl>")) {
+        } else if (!run(action::parse, accepted + line.substr(i) + '\n', "<repl>", "Repl")) {
           failed = true;
         }
         break;
@@ -175,7 +248,8 @@ int repl() {
       if (!std::isspace(static_cast<unsigned char>(ch))) has_pending = true;
       if (ch == '.') {
         auto candidate = accepted + pending + '\n';
-        if (run(action::compile, candidate, "<repl>")) {
+        auto emitted = run(action::compile, candidate, "<repl>", "Repl");
+        if (emitted) {
           accepted = std::move(candidate);
           std::cout << "ok\n";
         } else {
@@ -192,7 +266,7 @@ int repl() {
   }
   if (std::cin.bad()) throw std::runtime_error{"cannot read standard input"};
   if (std::cin.eof() && has_pending) {
-    (void)run(action::compile, accepted + pending, "<repl>");
+    (void)run(action::compile, accepted + pending, "<repl>", "Repl");
     failed = true;
   }
   std::cout.flush();
@@ -208,18 +282,20 @@ int main_impl(int argc, char** argv) {
       "command", "Command", cxxopts::value<std::string>())("arg1", "First argument", cxxopts::value<std::string>())(
       "arg2", "Second argument", cxxopts::value<std::string>());
   options.parse_positional({"command", "arg1", "arg2"});
-  const auto args = options.parse(argc, argv);
+  auto args = options.parse(argc, argv);
   if (args.count("help")) {
     std::cout << options.help() << "\nCommands:\n"
-              << "  compile <file|->       Generate Rocq source\n"
+              << "  compile <file|->       Generate and check Rocq source\n"
               << "  dump <ast|ir> <file|-> Dump the syntax tree or resolved IR\n"
-              << "  repl                   Start the declaration REPL (also the default)\n"
-              << "\nUse '-' for standard input or output.\n";
+              << "  repl                   Start the declaration REPL\n"
+              << "\nWith no command, start the REPL for terminal input or compile standard input.\n"
+              << "Use '-' for standard input or output.\n";
     return 0;
   }
   if (!args.unmatched().empty()) throw std::runtime_error{"too many arguments"};
   if (args.count("output") > 1) throw std::runtime_error{"output may only be specified once"};
-  const auto command = args.count("command") ? args["command"].as<std::string>() : "repl";
+  bool implicit_compile = !args.count("command") && !is_terminal();
+  auto command = args.count("command") ? args["command"].as<std::string>() : implicit_compile ? "compile" : "repl";
   if (command == "repl") {
     if (args.count("arg1") || args.count("arg2") || args.count("output"))
       throw std::runtime_error{"repl takes no arguments or output option"};
@@ -229,13 +305,14 @@ int main_impl(int argc, char** argv) {
   action operation;
   std::string input_path;
   if (command == "compile") {
-    if (!args.count("arg1") || args.count("arg2")) throw std::runtime_error{"usage: luca compile <file|-> [-o file]"};
+    if (!implicit_compile && (!args.count("arg1") || args.count("arg2")))
+      throw std::runtime_error{"usage: luca compile <file|-> [-o file]"};
     operation = action::compile;
-    input_path = args["arg1"].as<std::string>();
+    input_path = implicit_compile ? "-" : args["arg1"].as<std::string>();
   } else if (command == "dump") {
     if (!args.count("arg1") || !args.count("arg2"))
       throw std::runtime_error{"usage: luca dump <ast|ir> <file|-> [-o file]"};
-    const auto kind = args["arg1"].as<std::string>();
+    auto kind = args["arg1"].as<std::string>();
     if (kind == "ast")
       operation = action::dump_ast;
     else if (kind == "ir")
@@ -246,15 +323,24 @@ int main_impl(int argc, char** argv) {
   } else {
     throw std::runtime_error("unknown command '" + command + "'");
   }
-  const auto output_path = args.count("output") ? args["output"].as<std::string>() : "-";
+  auto output_path = args.count("output") ? args["output"].as<std::string>() : "-";
   if (input_path != "-" && output_path != "-") {
     std::error_code error;
-    if (std::filesystem::equivalent(input_path, output_path, error))
+    if (std::filesystem::equivalent(path_from_utf8(input_path), path_from_utf8(output_path), error))
       throw std::runtime_error{"input and output refer to the same file"};
   }
-  const auto source = read_source(input_path);
-  const auto output = run(operation, source, input_path == "-" ? "<stdin>" : input_path);
+  std::string module_name;
+  if (operation == action::compile) module_name = input_path == "-" ? "Stdin" : module_name_for_file(input_path);
+  std::optional<compilation_workspace> workspace;
+  if (operation == action::compile) {
+    auto parent = input_path == "-" ? std::filesystem::current_path()
+                                    : std::filesystem::absolute(path_from_utf8(input_path)).parent_path();
+    workspace.emplace(parent / ".luca-compile", module_name);
+  }
+  auto source = read_source(input_path);
+  auto output = run(operation, source, input_path == "-" ? "<stdin>" : input_path, module_name);
   if (!output) return 1;
+  if (workspace && !check_rocq(*output, *workspace)) return 1;
   write_output(output_path, *output);
   return 0;
 }
@@ -263,7 +349,11 @@ int main_impl(int argc, char** argv) {
 
 int main(int argc, char** argv) {
   try {
-    return main_impl(argc, argv);
+    auto arguments = command_line(argc, argv);
+    std::vector<char*> utf8_argv;
+    for (auto& argument : arguments) utf8_argv.push_back(argument.data());
+    utf8_argv.push_back(nullptr);
+    return main_impl(static_cast<int>(arguments.size()), utf8_argv.data());
   } catch (const std::exception& error) {
     std::cerr << "luca: " << error.what() << '\n';
     return 1;

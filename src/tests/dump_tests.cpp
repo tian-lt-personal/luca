@@ -12,13 +12,13 @@
 namespace {
 
 TEST(Dump, Dump_WithEmptyRoots_ShouldPrintRootLabelsSucc) {
-  const auto program = luca::parse("");
+  auto program = luca::parse("");
   EXPECT_EQ(luca::dump(program), "prog\n");
   EXPECT_EQ(luca::dump(luca::ir::lower(program)), "mod\n");
 }
 
 TEST(Dump, Dump_WithSurfaceDeclarationsAndMatches_ShouldPreserveStructureAndLiteralSpellingSucc) {
-  const auto program = luca::parse(R"(
+  auto program = luca::parse(R"(
 inductive Maybe(A: Type) : Type { None; Some(value: A): Maybe(A); }.
 theorem sample(A: Type) : Eq(A, A, A) = refl(A, A).
 test t = match x as y in Vec(k) return Type { Nil => 0003; Cons(m, b, tail) => -b; }.
@@ -60,8 +60,8 @@ test t = match x as y in Vec(k) return Type { Nil => 0003; Cons(m, b, tail) => -
 }
 
 TEST(Dump, Dump_WithEmptyCaseAndInferredMotive_ShouldPrintIrTreeSucc) {
-  const auto ast = luca::parse("inductive Empty : Prop {}. function absurd(e: Empty) -> Bool = match e {}.");
-  const auto program = luca::ir::lower(ast);
+  auto ast = luca::parse("inductive Empty : Prop {}. function absurd(e: Empty) -> Bool = match e {}.");
+  auto program = luca::ir::lower(ast);
   EXPECT_EQ(luca::dump(program),
             "mod\n"
             "|-dcl[0]: ind name=Empty#g10 univ=?\n"
@@ -79,9 +79,9 @@ TEST(Dump, Dump_WithEmptyCaseAndInferredMotive_ShouldPrintIrTreeSucc) {
 }
 
 TEST(Dump, Dump_WithExplicitMotiveAndUnresolvedNumericType_ShouldShowMetadataSucc) {
-  const auto match_ast =
+  auto match_ast =
       luca::parse("function f(b: Bool) -> Bool = match b as z return Bool { False => True; True => False; }.");
-  const auto explicit_match = luca::ir::lower(match_ast);
+  auto explicit_match = luca::ir::lower(match_ast);
   EXPECT_EQ(luca::dump(explicit_match),
             "mod\n"
             "`-dcl[0]: func name=f#g10 univ=? vis=transparent\n"
@@ -98,7 +98,7 @@ TEST(Dump, Dump_WithExplicitMotiveAndUnresolvedNumericType_ShouldShowMetadataSuc
             "    | `-body: glob name=True#g6 inst=?\n"
             "    `-br[1]: br ctor=True#g6\n"
             "      `-body: glob name=False#g5 inst=?\n");
-  const auto numeric_ast = luca::parse("test t = 1 + 2.");
+  auto numeric_ast = luca::parse("test t = 1 + 2.");
   EXPECT_EQ(luca::dump(luca::ir::lower(numeric_ast)),
             "mod\n"
             "`-dcl[0]: test name=t#g10 univ=? vis=transparent\n"
@@ -132,9 +132,9 @@ TEST(Dump, Dump_WithMovedRoots_ShouldPreserveOutputSucc) {
 }
 
 TEST(Dump, Dump_WithMaximumParserNesting_ShouldPrintTreeSucc) {
-  const auto count = luca::max_expression_nesting - 1;
-  const auto source = "test t = " + std::string(count, '(') + "x" + std::string(count, ')') + ".";
-  const auto program = luca::parse(source);
+  auto count = luca::max_expression_nesting - 1;
+  auto source = "test t = " + std::string(count, '(') + "x" + std::string(count, ')') + ".";
+  auto program = luca::parse(source);
   EXPECT_NO_THROW((void)luca::dump(program));
 }
 
@@ -142,7 +142,7 @@ TEST(Dump, Dump_WithExcessiveNesting_ShouldThrowFail) {
   std::string source = "test t = a";
   for (std::size_t i = 0; i < luca::max_dump_nesting + 1; ++i) source += "+a";
   source += '.';
-  const auto program = luca::parse(std::move(source));
+  auto program = luca::parse(std::move(source));
   EXPECT_THROW((void)luca::dump(program), std::length_error);
 }
 

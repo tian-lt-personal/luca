@@ -46,7 +46,7 @@ bool consume(parse_state& p, token_kind kind) {
 }
 
 [[noreturn]] void fail_expected(parse_state& p, std::string_view description) {
-  const auto current = peek(p);
+  auto current = peek(p);
   auto found = current.kind == token_kind::end
                    ? std::string("end of input")
                    : "'" + std::string(p.input.source().substr(current.begin, current.end - current.begin)) + "'";
@@ -60,7 +60,7 @@ token expect(parse_state& p, token_kind kind, std::string_view description) {
 }
 
 ast::identifier parse_identifier(parse_state& p) {
-  const auto t = expect(p, token_kind::identifier, "an identifier");
+  auto t = expect(p, token_kind::identifier, "an identifier");
   return {.loc = {.begin = t.begin, .end = t.end}};
 }
 
@@ -74,16 +74,16 @@ ast::expr& parse_expr(parse_state& p);
 // The opening parenthesis has already been consumed.
 ast::expr& parse_parenthesized(parse_state& p, std::size_t begin) {
   auto& inner = parse_expr(p);
-  const auto end = expect(p, token_kind::right_paren, "')'").end;
+  auto end = expect(p, token_kind::right_paren, "')'").end;
   return make_expr(p, begin, end, ast::parenthesized_expr{.inner = inner});
 }
 
 ast::binder parse_binder(parse_state& p) {
   auto name = parse_identifier(p);
-  const auto begin = name.loc.begin;
+  auto begin = name.loc.begin;
   expect(p, token_kind::colon, "':'");
   auto& type = parse_expr(p);
-  const auto end = type.loc.end;
+  auto end = type.loc.end;
   return {.name = std::move(name), .type = type, .loc = {.begin = begin, .end = end}};
 }
 
@@ -124,7 +124,7 @@ std::vector<ast::identifier> parse_optional_names(parse_state& p) {
 }
 
 ast::expr& parse_atom(parse_state& p) {
-  const auto t = peek(p);
+  auto t = peek(p);
   switch (t.kind) {
     case token_kind::identifier: {
       auto name = parse_identifier(p);
@@ -154,8 +154,8 @@ ast::expr& continue_application(parse_state& p, ast::expr& initial_callee) {
     std::vector<std::reference_wrapper<ast::expr>> arguments;
     arguments.push_back(parse_expr(p));
     while (consume(p, token_kind::comma)) arguments.push_back(parse_expr(p));
-    const auto end = expect(p, token_kind::right_paren, "')'").end;
-    const auto begin = callee->loc.begin;
+    auto end = expect(p, token_kind::right_paren, "')'").end;
+    auto begin = callee->loc.begin;
     callee = &make_expr(p, begin, end, ast::application_expr{.callee = *callee, .arguments = std::move(arguments)});
   }
   return *callee;
@@ -191,12 +191,12 @@ ast::expr& parse_operators(parse_state& p, int minimum);
 
 ast::expr& continue_operators(parse_state& p, ast::expr& initial_left, int minimum) {
   auto* left = &initial_left;
-  while (const auto level = precedence(peek(p).kind)) {
+  while (auto level = precedence(peek(p).kind)) {
     if (level < minimum) break;
-    const auto op = take(p);
+    auto op = take(p);
     auto& right = parse_operators(p, level + 1);
-    const auto begin = left->loc.begin;
-    const auto end = right.loc.end;
+    auto begin = left->loc.begin;
+    auto end = right.loc.end;
     left = &make_expr(p, begin, end, ast::binary_expr{.op = op.kind, .left = *left, .right = right});
   }
   return *left;
@@ -205,48 +205,48 @@ ast::expr& continue_operators(parse_state& p, ast::expr& initial_left, int minim
 ast::expr& parse_operators(parse_state& p, int minimum) { return continue_operators(p, parse_operand(p), minimum); }
 
 ast::expr& parse_function(parse_state& p) {
-  const auto begin = take(p).begin;
+  auto begin = take(p).begin;
   auto parameters = parse_parameters(p, false);
   expect(p, token_kind::fat_arrow, "'=>'");
   auto& body = parse_expr(p);
-  const auto end = body.loc.end;
+  auto end = body.loc.end;
   return make_expr(p, begin, end, ast::function_expr{.parameters = std::move(parameters), .body = body});
 }
 
 ast::expr& parse_let(parse_state& p) {
-  const auto begin = take(p).begin;
+  auto begin = take(p).begin;
   auto binding = parse_binder(p);
   expect(p, token_kind::equals, "'='");
   auto& value = parse_expr(p);
   expect(p, token_kind::kw_in, "'in'");
   auto& body = parse_expr(p);
-  const auto end = body.loc.end;
+  auto end = body.loc.end;
   return make_expr(p, begin, end, ast::let_expr{.binding = std::move(binding), .value = value, .body = body});
 }
 
 ast::match_branch parse_branch(parse_state& p) {
   auto name = parse_identifier(p);
-  const auto begin = name.loc.begin;
+  auto begin = name.loc.begin;
   auto parameters = parse_optional_names(p);
   expect(p, token_kind::fat_arrow, "'=>'");
   auto& body = parse_expr(p);
-  const auto end = expect(p, token_kind::semicolon, "';'").end;
+  auto end = expect(p, token_kind::semicolon, "';'").end;
   return {
       .ctor = std::move(name), .parameters = std::move(parameters), .body = body, .loc = {.begin = begin, .end = end}};
 }
 
 ast::expr& parse_match(parse_state& p) {
-  const auto begin = take(p).begin;
+  auto begin = take(p).begin;
   auto& scrutinee = parse_expr(p);
   std::optional<ast::identifier> as_name;
   if (consume(p, token_kind::kw_as)) as_name = parse_identifier(p);
   std::optional<ast::match_in> in;
   if (peek(p).kind == token_kind::kw_in) {
-    const auto in_begin = take(p).begin;
+    auto in_begin = take(p).begin;
     auto family = parse_identifier(p);
     expect(p, token_kind::left_paren, "'('");
     auto indices = parse_name_sequence(p);
-    const auto in_end = expect(p, token_kind::right_paren, "')'").end;
+    auto in_end = expect(p, token_kind::right_paren, "')'").end;
     in = ast::match_in{
         .family = std::move(family), .indices = std::move(indices), .loc = {.begin = in_begin, .end = in_end}};
   }
@@ -256,7 +256,7 @@ ast::expr& parse_match(parse_state& p) {
   std::vector<ast::match_branch> branches;
   while (peek(p).kind != token_kind::right_brace && peek(p).kind != token_kind::end)
     branches.push_back(parse_branch(p));
-  const auto end = expect(p, token_kind::right_brace, "'}'").end;
+  auto end = expect(p, token_kind::right_brace, "'}'").end;
   return make_expr(p, begin, end,
                    ast::match_expr{.scrutinee = scrutinee,
                                    .as_name = std::move(as_name),
@@ -267,7 +267,7 @@ ast::expr& parse_match(parse_state& p) {
 
 ast::expr& parse_expr(parse_state& p) {
   detail::nesting_guard<max_expression_nesting> depth{p.expression_depth, [&] {
-                                                        const auto current = peek(p);
+                                                        auto current = peek(p);
                                                         return parse_error{
                                                             source_range{.begin = current.begin, .end = current.end},
                                                             "expression nesting limit exceeded"};
@@ -279,7 +279,7 @@ ast::expr& parse_expr(parse_state& p) {
   std::vector<arrow_prefix> prefixes;
   ast::expr* result;
   for (;;) {
-    const auto current = peek(p);
+    auto current = peek(p);
     switch (current.kind) {
       case token_kind::kw_function:
         result = &parse_function(p);
@@ -321,7 +321,7 @@ ast::expr& parse_expr(parse_state& p) {
   // Fold right, preserving the grammar's right associativity without recursion
   // for long sequences of arrows.
   for (auto it = prefixes.rbegin(); it != prefixes.rend(); ++it) {
-    const auto end = result->loc.end;
+    auto end = result->loc.end;
     if (auto* parameter = std::get_if<ast::binder>(&it->domain))
       result = &make_expr(p, it->begin, end,
                           ast::dependent_arrow_expr{.parameter = std::move(*parameter), .codomain = *result});
@@ -334,17 +334,17 @@ ast::expr& parse_expr(parse_state& p) {
 
 ast::ctor parse_ctor(parse_state& p) {
   auto name = parse_identifier(p);
-  const auto begin = name.loc.begin;
+  auto begin = name.loc.begin;
   auto parameters = parse_optional_parameters(p);
   std::optional<std::reference_wrapper<ast::expr>> type;
   if (consume(p, token_kind::colon)) type = parse_expr(p);
-  const auto end = expect(p, token_kind::semicolon, "';'").end;
+  auto end = expect(p, token_kind::semicolon, "';'").end;
   return {
       .name = std::move(name), .parameters = std::move(parameters), .type = type, .loc = {.begin = begin, .end = end}};
 }
 
 ast::inductive_dcl parse_inductive(parse_state& p) {
-  const auto begin = take(p).begin;
+  auto begin = take(p).begin;
   auto name = parse_identifier(p);
   auto parameters = parse_optional_parameters(p);
   expect(p, token_kind::colon, "':'");
@@ -353,7 +353,7 @@ ast::inductive_dcl parse_inductive(parse_state& p) {
   std::vector<ast::ctor> ctors;
   while (peek(p).kind != token_kind::right_brace && peek(p).kind != token_kind::end) ctors.push_back(parse_ctor(p));
   expect(p, token_kind::right_brace, "'}'");
-  const auto end = expect(p, token_kind::dot, "'.'").end;
+  auto end = expect(p, token_kind::dot, "'.'").end;
   return {.name = std::move(name),
           .parameters = std::move(parameters),
           .type = type,
@@ -367,7 +367,7 @@ std::optional<ast::identifier> parse_decreases(parse_state& p) {
 }
 
 ast::dcl parse_dcl(parse_state& p) {
-  const auto keyword = peek(p);
+  auto keyword = peek(p);
   switch (keyword.kind) {
     case token_kind::kw_inductive:
       return parse_inductive(p);
@@ -376,7 +376,7 @@ ast::dcl parse_dcl(parse_state& p) {
       auto name = parse_identifier(p);
       expect(p, token_kind::equals, "'='");
       auto& body = parse_expr(p);
-      const auto end = expect(p, token_kind::dot, "'.'").end;
+      auto end = expect(p, token_kind::dot, "'.'").end;
       return ast::test_dcl{.name = std::move(name), .body = body, .loc = {.begin = keyword.begin, .end = end}};
     }
     case token_kind::kw_function:
@@ -390,7 +390,7 @@ ast::dcl parse_dcl(parse_state& p) {
       auto decreases = parse_decreases(p);
       expect(p, token_kind::equals, "'='");
       auto& body = parse_expr(p);
-      const auto end = expect(p, token_kind::dot, "'.'").end;
+      auto end = expect(p, token_kind::dot, "'.'").end;
       if (keyword.kind == token_kind::kw_function)
         return ast::function_dcl{.name = std::move(name),
                                  .parameters = std::move(parameters),

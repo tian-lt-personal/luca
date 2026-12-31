@@ -421,12 +421,12 @@ TEST(Ir, Lower_WithNumericOperators_ShouldResolveNatAndZSucc) {
     for (std::string_view op : std::array{"+", "-", "*", "/", "%"}) {
       SCOPED_TRACE(type);
       SCOPED_TRACE(op);
-      const auto source = "function f(n: " + std::string(type) + ") -> " + type + " = n " + std::string(op) + " 1.";
-      const auto expected = std::string("mod\n") + "`-dcl[0]: func name=f#g10 univ=? vis=transparent\n" +
-                            "  |-param[0]: bnd name=n#l0\n" + "  | `-ty: glob name=" + global + " inst=?\n" +
-                            "  |-res: glob name=" + global + " inst=?\n" + "  `-body: arith op=" + std::string(op) +
-                            " num=" + type + "\n" + "    |-arg[0]: loc name=n#l0\n" +
-                            "    `-arg[1]: int val=1 num=" + type + "\n";
+      auto source = "function f(n: " + std::string(type) + ") -> " + type + " = n " + std::string(op) + " 1.";
+      auto expected = std::string("mod\n") + "`-dcl[0]: func name=f#g10 univ=? vis=transparent\n" +
+                      "  |-param[0]: bnd name=n#l0\n" + "  | `-ty: glob name=" + global + " inst=?\n" +
+                      "  |-res: glob name=" + global + " inst=?\n" + "  `-body: arith op=" + std::string(op) +
+                      " num=" + type + "\n" + "    |-arg[0]: loc name=n#l0\n" + "    `-arg[1]: int val=1 num=" + type +
+                      "\n";
       auto ast = luca::parse(source);
       EXPECT_EQ(luca::dump(ir::lower(ast)), expected);
     }
@@ -476,7 +476,7 @@ TEST(Ir, Lower_WithRenamedPrelude_ShouldResolveTypesAndConstructorsSucc) {
   auto program = ir::lower(ast);
   const auto& function = definition(program, 0);
   ASSERT_EQ(function.parameters.size(), 3);
-  const std::array types{ir::builtin::nat, ir::builtin::Z, ir::builtin::boolean};
+  std::array types{ir::builtin::nat, ir::builtin::Z, ir::builtin::boolean};
   for (std::size_t i = 0; i < types.size(); ++i) {
     const auto& parameter = program.get(function.parameters[i]);
     ASSERT_TRUE(parameter.type);
@@ -579,7 +579,7 @@ TEST(Ir, Lower_WithParsedProgram_ShouldBorrowSourceStorageSucc) {
   for (std::string_view source : std::array{"", "test t=True.", "function identity(value: Bool) -> Bool = value."}) {
     SCOPED_TRACE(source);
     auto program = luca::parse(std::string(source));
-    const auto ast_source = luca::ast::source_text(program);
+    auto ast_source = luca::ast::source_text(program);
     {
       auto first = ir::lower(program);
       auto second = ir::lower(program);
