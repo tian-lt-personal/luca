@@ -1,6 +1,6 @@
 # C++ emission for a Luca module
 
-Research updated: 2027-01-01. This is a design investigation, not a production
+Research updated: 2027-01-02. This is a design investigation, not a production
 backend or a proof of compiler correctness. The current compiler parses and
 resolves Luca, emits Rocq, and checks the generated file; `emit_cpp` is declared
 but not implemented. [0015](0015-cpp-interop-comments.md) considers how a Luca
@@ -216,21 +216,48 @@ cannot simply be erased. A later design could add bounded natural types or a
 proven bound and checked native boundary, but neither changes existing `Nat`
 semantics automatically.
 
-The prototype Rocq model uses a subtype of mathematical `Z`:
+Rocq's standard library already provides a suitable fixed-width **word**
+model. In Rocq 9.3.1, `Stdlib.Zmod.Bits` defines `bits n` as `Zmod (2^n)`;
+it provides `bits 32` and `bits 64`, signed and unsigned interpretations,
+arithmetic, signed quotient and remainder, shifts, bitwise operations and
+proofs about those operations. Its logical representation is a reduced `Z`
+with an invariant proof, not an array of booleans. `Zmod.signed` interprets
+the same word in the signed range, so Luca would still need distinct signed
+and unsigned identities if the language exposes both.
+
+```rocq
+From Stdlib Require Import ZArith Zmod.Bits.
+Open Scope Z_scope.
+Definition I32 := bits 32.
+Definition I64 := bits 64.
+```
+
+Consider this standard-library model first, with a Luca wrapper for the
+desired arithmetic policy. Its `add`, `sub`, `mul` and `bits.of_Z` wrap modulo
+the word width. `Zmod.squot` truncates toward zero but returns `-1` for a zero
+divisor; `Zmod.srem` returns the dividend for a zero divisor. Signed `min / -1`
+wraps to `min`, and its remainder is zero. These choices differ from the
+checked model below and from the existing Luca `Z` division-by-zero rule.
+Checked or proof-preconditioned operations can still use `bits n` values,
+but need range and divisor checks or proofs instead of exposing these raw
+operations without qualification. Check an out-of-range input before calling
+`bits.of_Z` if it must be rejected instead of wrapped.
+
+The earlier prototype uses a different Rocq subtype of mathematical `Z`:
 
 ```text
 I32 = { z : Z | -2^31 <= z < 2^31 }
 I64 = { z : Z | -2^63 <= z < 2^63 }
 ```
 
-Here `Z` is the logical specification used by Rocq, not a generated C++ value
-or dependency. An alternative is a 32- or 64-bit bitvector in Rocq, which makes
-width intrinsic but requires bitvector operations and proofs. Rocq 9.3.1's
-`PrimInt63.int` has 63 bits, so it is neither of these C++ types; a 32-bit
-encoding would need masking and a 64-bit encoding more than one word. Primitive
-and library assumptions also require auditing. The bounded-`Z` model is a
-simple first choice for proofs; compare proof ergonomics and evaluation speed
-on real specifications before treating it as final.
+In both models, `Z` is used inside Rocq, not as a generated C++ value or
+dependency. Rocq 9.3.1's *primitive* `PrimInt63.int` is a different facility:
+it has 63 bits, so it is neither of these C++ types. A 32-bit encoding in that
+primitive would need masking and a 64-bit encoding more than one word.
+Primitive and library assumptions require auditing. Compare the standard
+word model and the subtype's proof ergonomics and performance on real
+specifications; do not assume the modular operations already implement a
+checked policy.
 
 One local proof-performance probe illustrates that qualification. In Rocq
 9.3.1, `vm_compute` on `try_signed half32 2147483648 = None`, whose option
@@ -239,13 +266,12 @@ five seconds. Projecting the option to `option Z` before evaluating finished
 in under a second. This is a single formulation, not a benchmark or evidence
 that bounded integers are impractical; proof APIs and tactics can affect cost.
 
-Rocq does not automatically turn this subtype into a C++ integer. The native
-lowering must recognize the bounded type and operations by identity and map
-them to native values and operations. The local OCaml extraction probe erases
-the range proof but retains Rocq's `Z` representation; it does not emit
-`std::int32_t` or `std::int64_t`. A custom C++ mapping and its correspondence
-are part of the trusted backend. This remains true even if the value is a
-bitvector in the logical model.
+Rocq does not automatically turn either logical model into a C++ integer. The
+native lowering must recognize the bounded type and operations by identity and
+map them to native values and operations. The local OCaml extraction probes
+erase the range proofs but retain Rocq's `Z` representation for both models;
+they do not emit `std::int32_t` or `std::int64_t`. A custom C++ mapping and its
+correspondence are part of the trusted backend.
 
 The integer representation does not settle overflow and division semantics:
 
@@ -401,6 +427,19 @@ at a foreign entry point. Run it with:
 
 ```sh
 python3 research/experiments/cpp-module-emission/bounded.py
+```
+
+The [standard-library probe](experiments/cpp-module-emission/StdlibBits.v)
+checks 32- and 64-bit wrapping, signed division and remainder edge cases, and
+two general properties. Its proofs and four selected standard-library lemmas
+report `Closed under the global context` on Rocq 9.3.1. The standard library
+provides these lemmas; this does not establish the correctness of a native
+mapping. To run the probe without creating build artifacts in the workspace:
+
+```sh
+mkdir -p /tmp/luca-stdlib-bits
+cp research/experiments/cpp-module-emission/StdlibBits.v /tmp/luca-stdlib-bits/
+(cd /tmp/luca-stdlib-bits && rocq compile -q StdlibBits.v && rocq check -silent StdlibBits)
 ```
 
 The [older prototype](experiments/current-ir-backends/) emits both targets from
